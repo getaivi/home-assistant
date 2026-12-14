@@ -11,6 +11,7 @@ from typing import Any
 
 from . import blocks, limits, series, showcase, sourcing
 from .blocks import COLORS, FORMATTERS
+from .custom.template import InputBlock
 from .sources import Naming
 from .switchboard import (
     AUTO_STATE_TEXT,
@@ -33,6 +34,9 @@ def _describe_slots(block: object, key: str) -> dict[str, Any]:
 
 def _describe_block(block: object) -> dict[str, Any]:
     match block:
+        case InputBlock():
+            # A custom template's input: its control, and its schema.
+            return block.describe()
         case blocks.Value():
             return {
                 "kind": "value",

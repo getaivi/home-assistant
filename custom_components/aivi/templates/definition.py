@@ -61,6 +61,10 @@ class TemplateDef:
     measure: Measure | None = None
     # Action id -> entity id: where a press on the content is played.
     routes: Callable[[dict[str, Any]], dict[str, str]] | None = None
+    # Whether the content names its template (``"template": slug``), as
+    # a built-in template's does; a custom template's content is its
+    # values alone.
+    tagged: bool = True
 
     def input_event(self, event_type: str) -> InputEvent | None:
         return next((e for e in self.inputs if e.type == event_type), None)

@@ -49,14 +49,15 @@ def resolve(
     template: TemplateDef, bindings: dict[str, Any], resolver: StateResolver
 ) -> dict[str, Any] | None:
     """The content payload for the current state, tagged with its
-    template (Aivi's content is a union told apart by ``template``).
+    template (Aivi's content is a union told apart by ``template``),
+    unless the template says otherwise (a custom template's values).
 
     An unresolved optional field is omitted. Returns ``None`` when a
     required field cannot resolve, since no valid payload exists without
     it; the runtime treats that as "skip this push", and ``blocker`` says
     which field it is."""
     content: dict[str, Any] = {
-        "template": template.slug,
+        **({"template": template.slug} if template.tagged else {}),
         **copy.deepcopy(template.constants),
     }
     for field in template.fields:
