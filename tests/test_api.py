@@ -3,7 +3,9 @@ response parsing, against a mocked aiohttp layer (no fake client here)."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
+from typing import Any
 
 import aiohttp
 import pytest
@@ -23,10 +25,14 @@ from custom_components.aivi.api import (
     AiviQuotaError,
     AiviSubscriptionError,
     AiviTemplateMismatchError,
+    AiviUnavailableError,
     AiviValidationError,
     StreamCursor,
     SubscriptionState,
     SubscriptionStatus,
+    TemplateItem,
+    TemplatePin,
+    TemplateVersion,
     WidgetInfo,
 )
 
@@ -539,3 +545,146 @@ async def test_the_event_stream_reads_a_402(hass, aioclient_mock) -> None:
         async for _ in _client(hass).events(["widget.action.v1"]):
             pass
     assert caught.value.expired_at is not None
+
+
+def _library_item(**over: Any) -> dict[str, Any]:
+    return {
+        "id": "tpl_1",
+        "name": "Plant",
+        "mine": True,
+        "released": {"version_id": "ver_2", "number": "1.1"},
+        "update_available": False,
+        "pinned": [
+            {"kind": "widget", "id": "w1", "slug": "plant", "version_id": "ver_1"},
+            "not a pin",
+        ],
+        **over,
+    }
+
+
+async def test_custom_templates_are_listed_with_their_pins(
+    hass, aioclient_mock
+) -> None:
+    aioclient_mock.get(
+        f"{BASE}/templates",
+        json={
+            "items": [_library_item(), _library_item(id="tpl_2", released=None)],
+            "next_cursor": None,
+        },
+    )
+    listed = await _client(hass).list_templates()
+    assert listed == [
+        TemplateItem(
+            id="tpl_1",
+            name="Plant",
+            mine=True,
+            released_version_id="ver_2",
+            released_number="1.1",
+            update_available=False,
+            pins=(TemplatePin("widget", "plant", "ver_1"),),
+        ),
+        TemplateItem(
+            id="tpl_2",
+            name="Plant",
+            mine=True,
+            released_version_id=None,
+            released_number=None,
+            update_available=False,
+            pins=(TemplatePin("widget", "plant", "ver_1"),),
+        ),
+    ]
+    assert dict(aioclient_mock.mock_calls[0][1].query) == {
+        "limit": "50",
+        "owner": "any",
+    }
+
+
+async def test_templates_fall_back_to_the_owners_own(hass, aioclient_mock) -> None:
+    """With Discover off (503 rendering_disabled), only the account's own
+    templates are listed, as Aivi still answers for those."""
+    calls: list[dict[str, str]] = []
+
+    async def answer(method, url, data):
+        calls.append(dict(url.query))
+        if url.query.get("owner") == "any":
+            return AiohttpClientMockResponse(
+                method, url, status=503, json={"code": "rendering_disabled"}
+            )
+        return AiohttpClientMockResponse(
+            method, url, json={"items": [_library_item()], "next_cursor": None}
+        )
+
+    aioclient_mock.get(f"{BASE}/templates", side_effect=answer)
+    assert [t.id for t in await _client(hass).list_templates()] == ["tpl_1"]
+    assert calls == [{"limit": "50", "owner": "any"}, {"limit": "50"}]
+
+
+async def test_a_503_says_what_is_unavailable(hass, aioclient_mock) -> None:
+    aioclient_mock.get(
+        f"{BASE}/templates", status=503, json={"code": "checker_unavailable"}
+    )
+    with pytest.raises(AiviUnavailableError) as err:
+        await _client(hass).list_templates()
+    assert err.value.code == "checker_unavailable"
+
+
+async def test_a_template_version_is_read(hass, aioclient_mock) -> None:
+    doc = {"inputs": {"type": "object"}, "actions": {}}
+    aioclient_mock.get(
+        f"{BASE}/templates/tpl_1/versions/ver_1",
+        json={"id": "ver_1", "number": "1.0", "body": doc},
+    )
+    aioclient_mock.get(
+        f"{BASE}/templates/versions/ver_2/source",
+        json={"version_id": "ver_2", "source": json.dumps(doc)},
+    )
+    client = _client(hass)
+    assert await client.get_template_version("tpl_1", "ver_1") == TemplateVersion(
+        "ver_1", "1.0", doc
+    )
+    assert await client.get_template_source("ver_2") == TemplateVersion(
+        "ver_2", None, doc
+    )
+
+
+@pytest.mark.parametrize(
+    "body", [{"id": "v"}, {"body": []}, "text"], ids=["no body", "list", "text"]
+)
+async def test_a_malformed_version_is_an_error(hass, aioclient_mock, body) -> None:
+    aioclient_mock.get(f"{BASE}/templates/t/versions/v", json=body)
+    aioclient_mock.get(
+        f"{BASE}/templates/versions/v/source", json={"source": "{not json"}
+    )
+    client = _client(hass)
+    with pytest.raises(AiviError, match="Malformed"):
+        await client.get_template_version("t", "v")
+    with pytest.raises(AiviError, match="Malformed"):
+        await client.get_template_source("v")
+
+
+async def test_a_malformed_template_listing_is_an_error(hass, aioclient_mock) -> None:
+    aioclient_mock.get(
+        f"{BASE}/templates", json={"items": [{"name": "x"}], "next_cursor": None}
+    )
+    with pytest.raises(AiviError, match="Malformed"):
+        await _client(hass).list_templates()
+
+
+async def test_values_a_custom_template_refuses_are_named(hass, aioclient_mock) -> None:
+    aioclient_mock.patch(
+        f"{BASE}/widgets/plant",
+        status=422,
+        json={
+            "detail": "Values don't fit",
+            "code": "values_invalid",
+            "errors": [
+                {"pointer": "/moisture", "message": "must be <= 100"},
+                {"message": "too large"},
+                "odd",
+            ],
+        },
+    )
+    with pytest.raises(AiviValidationError) as err:
+        await _client(hass).push_widget("plant", {"moisture": 400})
+    assert str(err.value) == "Values don't fit: /moisture: must be <= 100; too large"
+    assert err.value.code == "values_invalid"

@@ -81,6 +81,42 @@ class ActivityInfo:
     template: str
 
 
+@dataclass(frozen=True, slots=True)
+class TemplatePin:
+    """One of the account's widgets or Live Activities on a custom
+    template, and the version it draws."""
+
+    kind: str
+    slug: str
+    version_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class TemplateItem:
+    """A custom template the account owns or draws, as ``GET
+    /templates?owner=any`` lists it: whose it is, its released version,
+    and which of the account's resources pin which version."""
+
+    id: str
+    name: str
+    mine: bool
+    released_version_id: str | None
+    released_number: str | None
+    update_available: bool
+    pins: tuple[TemplatePin, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class TemplateVersion:
+    """One version of a custom template: its number (``None`` for a
+    draft, or when Aivi did not say) and its template document, which
+    holds the ``inputs`` and ``actions`` a sender needs."""
+
+    version_id: str
+    number: str | None
+    document: dict[str, Any]
+
+
 class SubscriptionState(StrEnum):
     """The account's subscription, as ``GET /account`` names it."""
 
@@ -135,6 +171,16 @@ class AiviNotFoundError(AiviError):
     """The widget no longer exists (HTTP 404)."""
 
 
+class AiviUnavailableError(AiviError):
+    """Aivi answered 503: ``code`` says why when it did
+    (``rendering_disabled`` while custom templates are switched off,
+    ``checker_unavailable`` while values can't be checked)."""
+
+    def __init__(self, message: str = "", *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 class AiviTemplateMismatchError(AiviError):
     """The content's template is not the one the widget or activity was
     created with (HTTP 400)."""
@@ -171,9 +217,14 @@ class AiviValidationError(AiviError):
         self,
         message: str = "",
         errors: Iterable[tuple[str, tuple[str, ...]]] = (),
+        *,
+        code: str | None = None,
     ) -> None:
         super().__init__(message)
         self.errors: tuple[tuple[str, tuple[str, ...]], ...] = tuple(errors)
+        #: The refusal's ``code`` when it has one: ``values_invalid`` for
+        #: values a custom template's inputs don't take.
+        self.code = code
 
     def unknown_field(self, name: str) -> bool:
         """Whether Aivi rejected a field called ``name`` as one it does not
@@ -219,6 +270,24 @@ class AiviClient(Protocol):
         ("ONGOING" starts/keeps it live, "IDLE" ends it)."""
         ...
 
+    async def list_templates(self) -> list[TemplateItem]:
+        """The custom templates the account owns or draws, with the
+        version each of its widgets and Live Activities pins. Raises
+        ``AiviNotFoundError`` from an Aivi API without custom templates."""
+        ...
+
+    async def get_template_version(
+        self, template_id: str, version_id: str
+    ) -> TemplateVersion:
+        """A version of one of the account's own templates, any version."""
+        ...
+
+    async def get_template_source(self, version_id: str) -> TemplateVersion:
+        """A version's document by its id: any version of the account's
+        own templates, or the released version of someone else's that the
+        account may view; ``AiviNotFoundError`` for anything else."""
+        ...
+
     def events(
         self, types: list[str], cursor: StreamCursor | None = None
     ) -> AsyncIterator[dict[str, Any]]:
@@ -249,11 +318,15 @@ class AiohttpAiviClient:
         return [ActivityInfo(*item) for item in await self._list_all("/activities")]
 
     async def _list_all(self, path: str) -> list[tuple[str, str, str]]:
-        """Every item of a paginated listing as (slug, name, template),
-        following ``next_cursor`` until it is null."""
-        items: list[tuple[str, str, str]] = []
+        """Every item of a paginated listing as (slug, name, template)."""
+        return [_summary(item) for item in await self._items(path)]
+
+    async def _items(self, path: str, query: dict[str, str] | None = None) -> list[Any]:
+        """Every item of a paginated listing, following ``next_cursor``
+        until it is null."""
+        items: list[Any] = []
         seen: set[str] = set()
-        params: dict[str, str | int] = {"limit": PAGE_LIMIT}
+        params: dict[str, str | int] = {**(query or {}), "limit": PAGE_LIMIT}
         while True:
             items_page, next_cursor = _page(await self._get(path, params))
             items.extend(items_page)
@@ -262,7 +335,34 @@ class AiohttpAiviClient:
             if next_cursor in seen or len(seen) >= MAX_PAGES:
                 raise AiviError(f"Aivi kept paging {path}")
             seen.add(next_cursor)
-            params = {"limit": PAGE_LIMIT, "cursor": next_cursor}
+            params = {**(query or {}), "limit": PAGE_LIMIT, "cursor": next_cursor}
+
+    async def list_templates(self) -> list[TemplateItem]:
+        try:
+            items = await self._items("/templates", {"owner": "any"})
+        except AiviUnavailableError as err:
+            if err.code != "rendering_disabled":
+                raise
+            # Others' templates are switched off on the server; the
+            # account's own still list.
+            items = await self._items("/templates")
+        return [_template_item(item) for item in items]
+
+    async def get_template_version(
+        self, template_id: str, version_id: str
+    ) -> TemplateVersion:
+        body = await self._get(
+            f"/templates/{quote(template_id, safe='')}"
+            f"/versions/{quote(version_id, safe='')}",
+            {},
+        )
+        return _template_version(body)
+
+    async def get_template_source(self, version_id: str) -> TemplateVersion:
+        body = await self._get(
+            f"/templates/versions/{quote(version_id, safe='')}/source", {}
+        )
+        return _template_source(body)
 
     async def _get(self, path: str, params: dict[str, str | int]) -> Any:
         try:
@@ -272,6 +372,10 @@ class AiohttpAiviClient:
                 params=params,
                 timeout=_TIMEOUT,
             ) as resp:
+                if resp.status == 503:
+                    raise AiviUnavailableError(
+                        "Aivi API returned 503", code=_code(await resp.text())
+                    )
                 await _check(resp)
                 return await resp.json()
         except (TimeoutError, aiohttp.ClientError) as err:
@@ -315,7 +419,9 @@ class AiohttpAiviClient:
                     detail = _detail(reason)
                     if detail == _QUOTA_DETAIL:
                         raise AiviQuotaError(detail)
-                    raise AiviValidationError(detail, _errors(reason))
+                    raise AiviValidationError(
+                        detail, _errors(reason), code=_code(reason)
+                    )
                 await _check(resp)
         except (TimeoutError, aiohttp.ClientError) as err:
             raise AiviError(f"Cannot reach Aivi: {err}") from err
@@ -422,19 +528,92 @@ def activity_body(state: str, content: dict[str, Any]) -> dict[str, Any]:
     return {"state": state, "content": content}
 
 
-def _page(body: Any) -> tuple[list[tuple[str, str, str]], str | None]:
+def _page(body: Any) -> tuple[list[Any], str | None]:
     """One listing page's items and its ``next_cursor``."""
     try:
-        items = [
-            (str(item["slug"]), str(item["name"]), str(item["template"]))
-            for item in body["items"]
-        ]
+        items = body["items"]
         next_cursor = body["next_cursor"]
     except (KeyError, TypeError) as err:
         raise AiviError("Malformed response from Aivi") from err
-    if next_cursor is not None and not isinstance(next_cursor, str):
+    if not isinstance(items, list) or (
+        next_cursor is not None and not isinstance(next_cursor, str)
+    ):
         raise AiviError("Malformed response from Aivi")
     return items, next_cursor
+
+
+def _summary(item: Any) -> tuple[str, str, str]:
+    """A widget or Live Activity of a listing as (slug, name, template)."""
+    try:
+        return (str(item["slug"]), str(item["name"]), str(item["template"]))
+    except (KeyError, TypeError) as err:
+        raise AiviError("Malformed response from Aivi") from err
+
+
+def _optional_str(value: Any) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _template_item(item: Any) -> TemplateItem:
+    """A ``LibraryItem`` of ``GET /templates`` as a ``TemplateItem``. Pins
+    of a kind this version does not know are left out."""
+    try:
+        released = item.get("released")
+        pins = tuple(
+            TemplatePin(str(pin["kind"]), str(pin["slug"]), str(pin["version_id"]))
+            for pin in item.get("pinned") or ()
+            if isinstance(pin, dict)
+        )
+        return TemplateItem(
+            id=str(item["id"]),
+            name=str(item["name"]),
+            mine=item.get("mine") is True,
+            released_version_id=_optional_str(
+                released.get("version_id") if isinstance(released, dict) else None
+            ),
+            released_number=_optional_str(
+                released.get("number") if isinstance(released, dict) else None
+            ),
+            update_available=item.get("update_available") is True,
+            pins=pins,
+        )
+    except (KeyError, TypeError, AttributeError) as err:
+        raise AiviError("Malformed response from Aivi") from err
+
+
+def _template_version(body: Any) -> TemplateVersion:
+    """A ``Version`` (the owner's view) as a ``TemplateVersion``."""
+    if not isinstance(body, dict) or not isinstance(body.get("body"), dict):
+        raise AiviError("Malformed response from Aivi")
+    return TemplateVersion(
+        version_id=str(body.get("id", "")),
+        number=_optional_str(body.get("number")),
+        document=body["body"],
+    )
+
+
+def _template_source(body: Any) -> TemplateVersion:
+    """A ``TemplateSource`` (the document as text) as a
+    ``TemplateVersion``; it carries no number."""
+    source = body.get("source") if isinstance(body, dict) else None
+    try:
+        document = json.loads(source) if isinstance(source, str) else None
+    except ValueError:
+        document = None
+    if not isinstance(document, dict):
+        raise AiviError("Malformed response from Aivi")
+    return TemplateVersion(
+        version_id=str(body.get("version_id", "")), number=None, document=document
+    )
+
+
+def _code(body: str) -> str | None:
+    """The ``code`` of an error body, when it has one."""
+    try:
+        code = json.loads(body).get("code")
+    except (ValueError, AttributeError):
+        return None
+    return code if isinstance(code, str) else None
 
 
 def _decode(data: list[str]) -> dict[str, Any] | None:
@@ -450,14 +629,30 @@ def _decode(data: list[str]) -> dict[str, Any] | None:
 def _detail(body: str) -> str:
     """The reason in a 422 body (``{"detail": "..."}`` for a plain
     refusal such as the 4 KiB cap, a list of field errors for a schema
-    one), bounded for a log line."""
+    one), bounded for a log line. Values refused for a custom template
+    (``values_invalid``) add each error's pointer and message."""
     try:
-        detail = json.loads(body).get("detail")
+        parsed = json.loads(body)
+        detail = parsed.get("detail")
     except (ValueError, AttributeError):
         return ""
     if isinstance(detail, list):
         detail = "; ".join(_error_line(item) for item in detail)
+    if parsed.get("code") == "values_invalid" and isinstance(
+        errors := parsed.get("errors"), list
+    ):
+        lines = [_issue_line(error) for error in errors if isinstance(error, dict)]
+        parts = (str(detail or ""), "; ".join(lines))
+        detail = ": ".join(part for part in parts if part)
     return str(detail or "")[:300]
+
+
+def _issue_line(error: dict[str, Any]) -> str:
+    """One ``ValidationIssue``: its message, after the pointer into the
+    values when it names one."""
+    message = str(error.get("message") or "")
+    pointer = error.get("pointer")
+    return f"{pointer}: {message}" if isinstance(pointer, str) and pointer else message
 
 
 def _error_line(item: Any) -> str:
