@@ -15,7 +15,8 @@ from homeassistant.core import HomeAssistant, callback
 
 from ..api import AiviClient, AiviSubscriptionError
 from ..commands import CommandStream, async_stream_cursor
-from ..inputs import AccountInputs, InputEvent, InputRecord
+from ..inputs import AccountInputs, InputEvent, InputRecord, Outcome
+from ..push import ANSWER_DELAY_SECONDS
 from ..sources import DegradingResolver
 from ..switchboard import tile_label, toggle_answers
 from .binding import Binding, pressable_managers
@@ -144,15 +145,28 @@ class AccountStream:
                 record.entity_id,
                 DegradingResolver(self._hass),
             )
+        delivered = (
+            binding is not None
+            and binding.event_only
+            and record.outcome is Outcome.NOT_BOUND
+        )
+        if delivered:
+            # A custom template's action is named by its id.
+            details.setdefault("label", details.get("action"))
         record = replace(
             record,
             subentry_id=binding.subentry_id if binding is not None else None,
             recorded=declared.recorded if declared is not None else True,
             details=details,
+            outcome=Outcome.DELIVERED if delivered else record.outcome,
         )
         self._inputs.append(record)
         if binding is not None:
             binding.record(record)
+            if delivered and binding.manager is not None:
+                # Every press is answered with a push, even of the same
+                # values, after the press's automations had their go.
+                binding.manager.expect(lambda: True, delay=ANSWER_DELAY_SECONDS)
 
     @callback
     def _on_played(

@@ -103,6 +103,10 @@
       "title": "Too many ongoing Live Activities for \"{name}\"",
       "description": "Aivi didn't start the Live Activity \"{name}\" ({slug}) because the account already has as many ongoing Live Activities as it allows. End another one; the next update tries again."
     },
+    "custom_inputs_needed": {
+      "title": "\"{name}\" needs to be set up again",
+      "description": "The template of \"{name}\" ({slug}) has a new version in the Aivi app that needs inputs Home Assistant isn't feeding it, so nothing is sent. Open \"{name}\" in the Aivi panel, fill in the new inputs and save. Updates resume then."
+    },
     "subscription_inactive": {
       "title": "Aivi subscription isn't active",
       "fix_flow": {
@@ -267,7 +271,13 @@
       "subscription-inactive-some-one": "The Aivi subscription for {names} isn't active. Its widgets and Live Activities are paused until it is renewed. Everything you set up is kept.",
       "subscription-inactive-some-other": "The Aivi subscriptions for {names} aren't active. Their widgets and Live Activities are paused until they are renewed. Everything you set up is kept.",
       "paused-mark": "Paused",
-      "account-ended": "Subscription ended {date}"
+      "account-ended": "Subscription ended {date}",
+      "custom-stale": "Its template has a new version that needs inputs this one isn't fed. Nothing is sent until you edit it and save.",
+      "custom-not_pinned": "Its template can't be read. Pick a template for it in the Aivi app.",
+      "custom-update_in_app": "It draws an older version of a template you don't own. Update it in the Aivi app to set it up.",
+      "custom-not_found": "Its template is gone. Pick another one in the Aivi app.",
+      "custom-unsupported": "This Aivi server has no custom templates yet.",
+      "custom-cannot_connect": "Couldn't read its template from Aivi. Refresh to try again."
     },
     "editor": {
       "activity-chip": "Live Activity",
@@ -284,7 +294,14 @@
       "leave-title": "Discard your changes?",
       "leave-body": "What you changed in {name} will not be saved.",
       "leave-keep": "Keep editing",
-      "leave-discard": "Discard"
+      "leave-discard": "Discard",
+      "custom-loading": "Reading the template from Aivi…",
+      "custom-offline": "Aivi is unreachable, so this is the version you saved last. It may not be the one the widget draws now.",
+      "custom-not_pinned": "Its template can't be read. Pick a template for it in the Aivi app.",
+      "custom-update_in_app": "It draws an older version of a template you don't own. Update it in the Aivi app to set it up.",
+      "custom-not_found": "Its template is gone. Pick another one in the Aivi app.",
+      "custom-unsupported": "This Aivi server has no custom templates yet.",
+      "custom-cannot_connect": "Couldn't read its template from Aivi. Try again in a moment."
     },
     "presses": {
       "count": "×{count}",
@@ -295,7 +312,8 @@
       "outcome-expired": "Expired",
       "outcome-not_bound": "Not handled",
       "outcome-ignored": "Ignored",
-      "outcome-failed": "Failed"
+      "outcome-failed": "Failed",
+      "outcome-delivered": "Sent as an event"
     },
     "recent": {
       "title": "Log",
@@ -1000,6 +1018,11 @@
       "remote": {
         "label": "Remote",
         "hint": "A picture of the thing, a reading and buttons to press"
+      },
+      "custom": {
+        "label": "Custom",
+        "hint": "A template made in the Aivi app",
+        "version": "{name} v{number}"
       }
     },
     "field-label": {

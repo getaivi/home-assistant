@@ -49,9 +49,10 @@ async def async_setup_entry(
 
 
 class PressesEvent(EventEntity):
-    """Fires once per press that was played back, for the recorded event
-    types the binding's template declares. Presses that expired, failed
-    or were ignored do not fire; the panel lists them."""
+    """Fires once per press that was played back (or, on a custom
+    template, delivered), for the recorded event types the binding's
+    template declares. Presses that expired, failed or were ignored do
+    not fire; the panel lists them."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False
@@ -84,7 +85,7 @@ class PressesEvent(EventEntity):
     @callback
     def _on_record(self, record: InputRecord) -> None:
         if (
-            record.outcome is not Outcome.PLAYED
+            record.outcome not in (Outcome.PLAYED, Outcome.DELIVERED)
             or not record.recorded
             or record.event_type not in self.event_types
         ):

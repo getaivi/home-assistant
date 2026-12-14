@@ -17,10 +17,11 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from ..api import AiviClient, AiviSubscriptionError, SubscriptionStatus
+from ..api import AiviClient, AiviError, AiviSubscriptionError, SubscriptionStatus
 from ..commands import CommandStream
 from ..const import (
     CONF_BASE_URL,
+    CONF_BINDINGS,
     CONF_NAME,
     CONF_SLUG,
     CONF_TEMPLATE,
@@ -29,12 +30,13 @@ from ..const import (
     DOMAIN,
     SUBENTRY_ACTIVITY,
 )
+from ..custom import CONF_CUSTOM, is_custom, record_of, template_for
+from ..custom.pins import Pins, UnreadableError, async_pins, async_record, migrate
 from ..engine import Blocker
 from ..inputs import AccountInputs, account_inputs
 from ..push import PushManager, PushStatus
 from ..pushes import PushAttempt, PushRecord
 from ..switchboard import STATE_TEXT_RETRY_SECONDS, StateTextSupport
-from ..templates import registry_for
 from ..wire import StreamStatus
 from .binding import (
     Binding,
@@ -60,6 +62,10 @@ _LOGGER = logging.getLogger(__name__)
 
 #: An account's config entry, which holds its ``AiviRuntime`` while loaded.
 type AiviConfigEntry = ConfigEntry[AiviRuntime]
+
+#: The least seconds between two checks of custom template versions that
+#: a refused push asks for.
+PIN_CHECK_INTERVAL = 60.0
 
 
 def account_of(entry: AiviConfigEntry) -> tuple[str, str]:
@@ -104,6 +110,11 @@ class AiviRuntime:
         self.state_text = StateTextSupport(
             lambda: dt_util.utcnow().timestamp(), self._offer_words_again
         )
+        # Custom bindings whose resource moved to a version their bindings
+        # don't fit: subentry id -> the version they were made for. They
+        # push nothing until saved again for the new version.
+        self.stale: dict[str, str] = {}
+        self._pins_checked: float | None = None
 
     @property
     def managers(self) -> dict[str, PushManager]:
@@ -174,6 +185,10 @@ class AiviRuntime:
                 self._add(binding, known.get(subentry.subentry_type))
             await self._sync_stream()
             self.inputs.changed()
+        if inactive is None and self._has_custom():
+            self._entry.async_create_background_task(
+                self._hass, self.async_check_pins(), "aivi custom template versions"
+            )
 
     async def async_stop(self) -> None:
         async with self._lock:
@@ -331,9 +346,7 @@ class AiviRuntime:
         hass = self._hass
         subentry_id = binding.subentry_id
         template_slug = cast("str", binding.data[CONF_TEMPLATE])
-        template = binding.template = registry_for(hass, binding.kind).get(
-            template_slug
-        )
+        template = binding.template = template_for(hass, binding.kind, binding.data)
         if template is None:
             _LOGGER.warning(
                 "%s %s uses template %r, which this version does not"
@@ -347,6 +360,8 @@ class AiviRuntime:
         ir.async_delete_issue(
             hass, DOMAIN, issue_id("unsupported_template", subentry_id)
         )
+        if self._waits_for_inputs(binding):
+            return
 
         # The status the panel was last told of, so a change reaches it
         # once (aivi/inputs/subscribe).
@@ -386,7 +401,7 @@ class AiviRuntime:
             template=template,
             bindings=binding.bindings,
             on_status=_on_status,
-            on_issue=partial(report, hass, binding),
+            on_issue=partial(self._on_issue, binding),
             # Deduplicated by the flow manager if several bindings hit it.
             on_auth_failed=lambda: self._entry.async_start_reauth(hass),
             on_subscription_inactive=self.async_subscription_inactive,
@@ -397,6 +412,128 @@ class AiviRuntime:
         if known_slugs is not None and binding.slug not in known_slugs:
             report(hass, binding, MISSING_KINDS[binding.kind])
         manager.async_start()
+
+    @callback
+    def _on_issue(self, binding: Binding, kind: str) -> None:
+        """A binding's push raised a repair issue. Values a custom
+        template refuses most often mean its resource moved to another
+        version: the versions are checked again."""
+        report(self._hass, binding, kind)
+        if kind == "content_rejected" and is_custom(binding.data):
+            now = dt_util.utcnow().timestamp()
+            if (
+                self._pins_checked is None
+                or now - self._pins_checked >= PIN_CHECK_INTERVAL
+            ):
+                self._pins_checked = now
+                self._entry.async_create_background_task(
+                    self._hass, self.async_check_pins(), "aivi custom template versions"
+                )
+
+    @callback
+    def _waits_for_inputs(self, binding: Binding) -> bool:
+        """Whether a custom binding was made for a version its resource
+        no longer draws, and waits to be saved again for the new one: it
+        then raises its repair issue and runs nothing."""
+        record = record_of(binding.data)
+        stale = self.stale.get(binding.subentry_id)
+        if record is not None and stale == record.version_id:
+            report(self._hass, binding, "custom_inputs_needed")
+            return True
+        self.stale.pop(binding.subentry_id, None)
+        ir.async_delete_issue(
+            self._hass, DOMAIN, issue_id("custom_inputs_needed", binding.subentry_id)
+        )
+        return False
+
+    def _has_custom(self) -> bool:
+        return any(is_custom(binding.data) for binding in self.bindings.values())
+
+    async def async_check_pins(self, pins: Pins | None = None) -> None:
+        """Follow the account's custom widgets and Live Activities to the
+        versions they draw now (``pins``, read from Aivi when not given).
+        Best effort: a failure is logged and changes nothing."""
+        if not self._has_custom():
+            return
+        if pins is None:
+            try:
+                pins = await async_pins(self._client)
+            except AiviError as err:
+                _LOGGER.debug("Could not read custom template versions: %s", err)
+                return
+        for binding in list(self.bindings.values()):
+            await self._async_follow(binding, pins)
+
+    async def _async_follow(self, binding: Binding, pins: Pins) -> None:
+        """One custom binding, brought to the version its resource pins:
+        stored again with the new version when its bindings fit it
+        (renamed inputs follow their new names), or else stopped until
+        the panel saves it for the new version."""
+        record = record_of(binding.data) if is_custom(binding.data) else None
+        pinned = pins.get(binding.resource)
+        if record is None or pinned is None:
+            return
+        if pinned.pin.version_id == record.version_id:
+            return
+        subentry = self._entry.subentries.get(binding.subentry_id)
+        if subentry is None:
+            return
+        try:
+            moved = await async_record(self._client, pinned)
+        except (UnreadableError, AiviError) as err:
+            _LOGGER.debug(
+                "Could not read the new version of %s %s: %s",
+                binding.kind,
+                binding.slug,
+                err,
+            )
+            missing: list[str] | None = None
+        else:
+            bindings, missing = migrate(moved, binding.bindings)
+            if not missing:
+                _LOGGER.info(
+                    "%s %s now draws version %s of %s; following it",
+                    binding.kind,
+                    binding.slug,
+                    moved.number or moved.version_id,
+                    moved.name,
+                )
+                self._hass.config_entries.async_update_subentry(
+                    self._entry,
+                    subentry,
+                    data={
+                        **subentry.data,
+                        CONF_CUSTOM: moved.as_stored(),
+                        CONF_BINDINGS: bindings,
+                    },
+                )
+                # The entry's update listener does the same, once setup
+                # has registered it; this may run before.
+                await self.async_reconcile()
+                return
+        _LOGGER.warning(
+            "%s %s now draws a version of its template that needs inputs"
+            " it isn't fed (%s); it is paused until it is set up again in"
+            " the Aivi panel",
+            binding.kind,
+            binding.slug,
+            ", ".join(missing) if missing else "its inputs can't be read",
+        )
+        async with self._lock:
+            self.stale[binding.subentry_id] = record.version_id
+            before = binding.capabilities
+            binding.stop()
+            self._waits_for_inputs(binding)
+            binding.notify()
+            await self._sync_stream()
+            self.inputs.changed()
+        self._notify()
+        if binding.capabilities != before:
+            async_dispatcher_send(
+                self._hass,
+                signal_binding_changed(self._entry.entry_id),
+                binding.subentry_id,
+            )
 
     @callback
     def _update_device(self, subentry: ConfigSubentry) -> None:

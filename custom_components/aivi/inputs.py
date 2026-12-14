@@ -62,6 +62,9 @@ class Outcome(StrEnum):
     """What became of one event."""
 
     PLAYED = "played"
+    #: A press on a custom template's control: an event only, handled
+    #: once it is delivered (the binding's event entity fires).
+    DELIVERED = "delivered"
     EXPIRED = "expired"
     NOT_BOUND = "not_bound"
     IGNORED = "ignored"

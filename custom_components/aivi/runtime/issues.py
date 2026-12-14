@@ -23,6 +23,8 @@ ISSUE_KINDS = (
     "unsupported_template",
     "template_mismatch",
     "activity_quota",
+    # A custom template's new version needs inputs the binding isn't fed.
+    "custom_inputs_needed",
 )
 
 #: The subentry kinds that push, with the repair issue raised when Aivi no
@@ -33,8 +35,11 @@ MISSING_KINDS = {
 }
 
 #: Issues a successful push withdraws: all but a template this build
-#: does not ship, which no push can fix.
-HEALED_BY_SUCCESS = tuple(k for k in ISSUE_KINDS if k != "unsupported_template")
+#: does not ship and a custom binding waiting for its new inputs, which
+#: no push can fix.
+HEALED_BY_SUCCESS = tuple(
+    k for k in ISSUE_KINDS if k not in ("unsupported_template", "custom_inputs_needed")
+)
 
 
 def issue_id(kind: str, subentry_id: str) -> str:

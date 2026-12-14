@@ -16,7 +16,15 @@ from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integration
 
-from .api import AiviClient, AiviError, AiviSubscriptionError, client_for
+from .api import (
+    ActivityInfo,
+    AiviClient,
+    AiviError,
+    AiviNotFoundError,
+    AiviSubscriptionError,
+    WidgetInfo,
+    client_for,
+)
 from .conflicts import async_turn_off, feeders, sync_issues
 from .const import (
     CONF_ACTIVE,
@@ -31,9 +39,18 @@ from .const import (
     SUBENTRY_ACTIVITY,
     SUBENTRY_WIDGET,
 )
+from .custom import (
+    CONF_CUSTOM,
+    CUSTOM_TEMPLATE,
+    CustomRecord,
+    custom_template,
+    is_custom,
+    record_of,
+)
+from .custom.pins import Pins, UnreadableError, async_pins, async_record
 from .editor import async_preview, save_problem, slug_taken, stored_bindings
 from .inputs import account_inputs
-from .metadata import describe_registry
+from .metadata import describe_registry, describe_template
 from .runtime import AiviConfigEntry, AiviRuntime
 from .suggest import (
     MAX_ASK,
@@ -44,7 +61,7 @@ from .suggest import (
     get_suggester,
     starters,
 )
-from .templates import TemplateDef, registry_for
+from .templates import TemplateDef, TemplateRegistry, registry_for
 from .wire import (
     AccountView,
     ActivityView,
@@ -81,6 +98,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_defaults,
         ws_suggest_starters,
         ws_automations_turn_off,
+        ws_custom_template,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -103,23 +121,35 @@ def _account(
 
 
 def _template(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    stored: CustomRecord | None = None,
 ) -> TemplateDef | None:
-    """The template ``msg`` names, or ``None`` once ``not_found`` was sent."""
-    template = registry_for(hass, msg["kind"]).get(msg["template"])
+    """The template ``msg`` names, or ``None`` once ``not_found`` was sent.
+    A custom template is the version ``msg`` carries under ``custom``
+    (what ``aivi/custom_template`` answered), else ``stored``."""
+    if msg["template"] == CUSTOM_TEMPLATE:
+        record = CustomRecord.parse(msg.get(CONF_CUSTOM)) or stored
+        template = custom_template(record) if record is not None else None
+    else:
+        template = registry_for(hass, msg["kind"]).get(msg["template"])
     if template is None:
         connection.send_error(msg["id"], "not_found", "Unknown template")
     return template
 
 
 def _binding_view(subentry: ConfigSubentry) -> BindingView:
-    return {
+    view: BindingView = {
         "subentry_id": subentry.subentry_id,
         "slug": subentry.data[CONF_SLUG],
         "name": subentry.data[CONF_NAME],
         "template": subentry.data[CONF_TEMPLATE],
         "bindings": dict(subentry.data.get(CONF_BINDINGS, {})),
     }
+    if is_custom(subentry.data) and (record := record_of(subentry.data)):
+        view["custom"] = record.as_stored()
+    return view
 
 
 def _widget_view(subentry: ConfigSubentry) -> WidgetView:
@@ -198,6 +228,13 @@ def ws_config(
     msg: dict[str, Any],
 ) -> None:
     """The connected accounts and their configured widgets."""
+
+    def _stale(entry: AiviConfigEntry, view: BindingView) -> BindingView:
+        runtime = _runtime(entry)
+        if "custom" in view and runtime is not None:
+            view["stale"] = view["subentry_id"] in runtime.stale
+        return view
+
     accounts: list[AccountView] = [
         {
             "entry_id": entry.entry_id,
@@ -207,12 +244,12 @@ def ws_config(
             "stream": _stream(entry),
             "keep_log": account_inputs(hass, entry.entry_id).kept,
             "widgets": [
-                _widget_view(sub)
+                cast("WidgetView", _stale(entry, _widget_view(sub)))
                 for sub in entry.subentries.values()
                 if sub.subentry_type == SUBENTRY_WIDGET
             ],
             "activities": [
-                _activity_view(sub)
+                cast("ActivityView", _stale(entry, _activity_view(sub)))
                 for sub in entry.subentries.values()
                 if sub.subentry_type == SUBENTRY_ACTIVITY
             ],
@@ -253,6 +290,50 @@ def ws_templates(
     )
 
 
+async def _pins(client: AiviClient, listed: list[Any]) -> tuple[Pins, str | None]:
+    """The custom resources of a listing with their versions, and why
+    they can't be read when they can't. Nothing is asked when the
+    listing has no custom resource (an older Aivi API never lists one)."""
+    if not any(item.template == CUSTOM_TEMPLATE for item in listed):
+        return {}, None
+    try:
+        return await async_pins(client), None
+    except AiviNotFoundError:
+        # An Aivi API that lists custom resources but has no templates.
+        return {}, "unsupported"
+    except AiviSubscriptionError:
+        raise
+    except AiviError:
+        return {}, "cannot_connect"
+
+
+def _remote_item(
+    kind: str,
+    item: WidgetInfo | ActivityInfo,
+    registry: TemplateRegistry,
+    pins: Pins,
+    reason: str | None,
+) -> RemoteItem:
+    """One listed widget or Live Activity, as the panel lists it."""
+    if item.template != CUSTOM_TEMPLATE:
+        return {
+            "slug": item.slug,
+            "name": item.name,
+            "template": item.template,
+            "supported": registry.is_supported(item.template),
+        }
+    pinned = pins.get((kind, item.slug))
+    return {
+        "slug": item.slug,
+        "name": item.name,
+        "template": item.template,
+        "supported": pinned is not None and pinned.readable,
+        "custom": pinned.info()
+        if pinned is not None
+        else {"reason": reason or "not_pinned"},
+    }
+
+
 def _listing(
     kind: str, key: str, fetch: Callable[[AiviClient], Awaitable[list[Any]]]
 ) -> websocket_api.WebSocketCommandHandler:
@@ -285,7 +366,9 @@ def _listing(
             ):
                 # A failed check leaves the account paused on Aivi's answer.
                 raise runtime.inactive
-            listed = await fetch(client_for(hass, entry))
+            client = client_for(hass, entry)
+            listed = await fetch(client)
+            pins, reason = await _pins(client, listed)
         except AiviSubscriptionError as err:
             if runtime is not None:
                 runtime.async_subscription_inactive(err)
@@ -297,15 +380,11 @@ def _listing(
         if runtime is not None:
             await runtime.async_subscription_active()
             runtime.async_listed(kind, {item.slug for item in listed})
-        items: list[RemoteItem] = [
-            {
-                "slug": item.slug,
-                "name": item.name,
-                "template": item.template,
-                "supported": registry.is_supported(item.template),
-            }
-            for item in listed
-        ]
+            if pins:
+                # The panel opening is when a moved version is most
+                # likely noticed: the owner just updated it in the app.
+                await runtime.async_check_pins(pins)
+        items = [_remote_item(kind, item, registry, pins, reason) for item in listed]
         connection.send_result(msg["id"], {key: items})
 
     return handler
@@ -325,6 +404,8 @@ ws_activities = _listing(
         vol.Optional("kind", default=SUBENTRY_WIDGET): vol.In(KINDS),
         # Entity states to preview as, in place of the real ones.
         vol.Optional("states"): {str: str},
+        # A custom template: the version (``aivi/custom_template``).
+        vol.Optional(CONF_CUSTOM): dict,
     }
 )
 @websocket_api.require_admin
@@ -361,6 +442,10 @@ async def ws_preview(
         ),
         # Activities only: the least seconds between content pushes.
         vol.Optional(CONF_THROTTLE): vol.All(int, vol.Range(min=0, max=3600)),
+        # A custom template: the version the bindings are for, as
+        # ``aivi/custom_template`` answered it. Left out on an edit, the
+        # stored one stays.
+        vol.Optional(CONF_CUSTOM): dict,
     }
 )
 @websocket_api.require_admin
@@ -394,7 +479,12 @@ def ws_save(
             f"Another binding already pushes to the {kind} {msg['slug']}",
         )
         return
-    if (template := _template(hass, connection, msg)) is None:
+    stored = (
+        record_of(entry.subentries[subentry_id].data)
+        if subentry_id is not None
+        else None
+    )
+    if (template := _template(hass, connection, msg, stored)) is None:
         return
     if (
         problem := save_problem(
@@ -409,6 +499,9 @@ def ws_save(
         CONF_TEMPLATE: msg["template"],
         CONF_BINDINGS: stored_bindings(hass, template, msg["bindings"]),
     }
+    if msg["template"] == CUSTOM_TEMPLATE:
+        record = CustomRecord.parse(msg.get(CONF_CUSTOM)) or stored
+        data[CONF_CUSTOM] = record.as_stored() if record is not None else {}
     if kind == SUBENTRY_WIDGET and CONF_STALE_AFTER in msg:
         data[CONF_STALE_AFTER] = msg[CONF_STALE_AFTER]
     if kind == SUBENTRY_ACTIVITY and CONF_THROTTLE in msg:
@@ -632,3 +725,68 @@ async def ws_defaults(
         return
     bindings = await template.defaults(hass) if template.defaults else {}
     connection.send_result(msg["id"], {"bindings": bindings})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "aivi/custom_template",
+        vol.Required("entry_id"): str,
+        vol.Required("slug"): str,
+        vol.Optional("kind", default=SUBENTRY_WIDGET): vol.In(KINDS),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_custom_template(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """The version of a custom template a widget or Live Activity draws
+    now, read from Aivi: the form for its inputs (``template``, like one
+    template of ``aivi/templates``) and the record a save stores with the
+    bindings (``custom``). While Aivi can't be asked, an existing binding
+    answers with the version it was made for (``offline``)."""
+    if (entry := _account(hass, connection, msg)) is None:
+        return
+    kind, slug = msg["kind"], msg["slug"]
+    client = client_for(hass, entry)
+    try:
+        pins = await async_pins(client)
+        record = await async_record(client, pins.get((kind, slug)))
+    except UnreadableError as err:
+        connection.send_error(msg["id"], err.reason.value, str(err))
+        return
+    except AiviNotFoundError:
+        connection.send_error(
+            msg["id"], "unsupported", "This Aivi API has no custom templates"
+        )
+        return
+    except AiviSubscriptionError as err:
+        connection.send_error(msg["id"], "subscription_inactive", str(err))
+        return
+    except AiviError as err:
+        stored = next(
+            (
+                record
+                for sub in entry.subentries.values()
+                if sub.subentry_type == kind
+                and sub.data.get(CONF_SLUG) == slug
+                and (record := record_of(sub.data)) is not None
+            ),
+            None,
+        )
+        if stored is None:
+            connection.send_error(msg["id"], "cannot_connect", str(err))
+            return
+        record, offline = stored, True
+    else:
+        offline = False
+    connection.send_result(
+        msg["id"],
+        {
+            "template": describe_template(custom_template(record)),
+            "custom": record.as_stored(),
+            "offline": offline,
+        },
+    )

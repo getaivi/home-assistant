@@ -11,7 +11,7 @@ and its harness fakes them in ``frontend/harness/mock-hass.js``;
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from .suggest import SuggestModel, SuggestState
@@ -130,6 +130,12 @@ class BindingView(TypedDict):
     name: str
     template: str
     bindings: dict[str, Any]
+    #: A custom template's binding only: the version it was made for
+    #: (``CustomRecord.as_stored``).
+    custom: NotRequired[dict[str, Any]]
+    #: A custom template's binding only, while it waits to be saved again
+    #: for the version its widget or Live Activity draws now.
+    stale: NotRequired[bool]
 
 
 class WidgetView(BindingView):
@@ -185,3 +191,6 @@ class RemoteItem(TypedDict):
     name: str
     template: str
     supported: bool
+    #: A custom template's widget or Live Activity only: its template and
+    #: version (``Pinned.info``), or why they can't be read (``reason``).
+    custom: NotRequired[dict[str, Any]]

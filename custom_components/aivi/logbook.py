@@ -17,12 +17,12 @@ from .const import (
     CONF_BINDINGS,
     CONF_NAME,
     CONF_SLUG,
-    CONF_TEMPLATE,
     DOMAIN,
     EVENT_ACTION,
     SUBENTRY_ACTIVITY,
     SUBENTRY_WIDGET,
 )
+from .custom import template_for
 from .sources import DegradingResolver
 from .switchboard import (
     PRESSED,
@@ -32,7 +32,7 @@ from .switchboard import (
     press_event_type,
     tile_label,
 )
-from .templates import TemplateDef, registry_for
+from .templates import TemplateDef
 
 #: Where a toggle press came from, by the kind it names.
 _SURFACES: dict[str, str] = {
@@ -65,8 +65,8 @@ def _pressed_binding(
 ) -> tuple[MappingProxyType[str, Any], TemplateDef] | None:
     """The data and template of the ``kind`` binding for ``slug`` on the
     account that received the press (any account for events recorded
-    without one) whose template routes presses."""
-    registry = registry_for(hass, kind)
+    without one) whose template takes presses: routed to entities, or a
+    custom template's actions."""
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry_id is not None and entry.entry_id != entry_id:
             continue
@@ -74,8 +74,8 @@ def _pressed_binding(
             if (
                 subentry.subentry_type == kind
                 and subentry.data.get(CONF_SLUG) == slug
-                and (template := registry.get(str(subentry.data.get(CONF_TEMPLATE))))
-                and template.routes is not None
+                and (template := template_for(hass, kind, subentry.data))
+                and (template.routes is not None or template.inputs)
             ):
                 return subentry.data, template
     return None

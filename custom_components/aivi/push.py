@@ -182,6 +182,11 @@ URGENT_DELAY_SECONDS: Final = 0.5
 #: waits 15 s for a toggle's answer.
 CONFIRM_WINDOW_SECONDS: Final = 15.0
 
+#: How soon a press on a custom template is answered: long enough for an
+#: automation on the press to change what the values read, well inside
+#: the 5 s the phone waits for a button.
+ANSWER_DELAY_SECONDS: Final = 2.0
+
 
 #: No push delivered yet (``PushManager._delivered_context``).
 _UNSENT = object()
@@ -498,19 +503,22 @@ class PushManager:
         self._start_push()
 
     @callback
-    def expect(self, answered: Callable[[], bool]) -> None:
+    def expect(
+        self, answered: Callable[[], bool], *, delay: float = URGENT_DELAY_SECONDS
+    ) -> None:
         """A press is waiting for its answer; ``answered`` says it arrived.
 
         Covers the press whose entity was already in the requested state:
         nothing changes, so suppression would drop the answer. The next
         push cycle sends even identical content, but only while ``answered``
         holds (a button press passes one that always holds). The cycle runs
-        after the urgent delay; an already-queued push is pulled in rather
-        than joined by a second one."""
+        after ``delay`` (the urgent delay unless said otherwise); an
+        already-queued push is pulled in rather than joined by a second
+        one."""
         now = self._hass.loop.time()
         self._expected = (answered, now + CONFIRM_WINDOW_SECONDS)
         self._pressed_until = now + CONFIRM_WINDOW_SECONDS
-        by = self._pull_in(now + URGENT_DELAY_SECONDS)
+        by = self._pull_in(now + delay)
         if self._cancel_debounce is not None:
             self._cancel_debounce()
         self._cancel_debounce = async_call_later(
