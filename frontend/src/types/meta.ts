@@ -73,6 +73,23 @@ export interface FieldMeta {
   /** Text fields holding a picture's URL, which Aivi checks as one: https
    * with a host, no spaces, at most 2048 characters. */
   picture?: boolean;
+  /** Custom templates: the input's own description, shown as its hint. */
+  hint?: string;
+  /** Custom templates: what the input's schema says of it. */
+  input?: InputSchemaMeta;
+}
+
+/** A custom template input's schema, as the form shows it. */
+export interface InputSchemaMeta {
+  type: string;
+  nullable: boolean;
+  format?: string;
+  unit?: string;
+  minimum?: number;
+  maximum?: number;
+  min_length?: number;
+  max_length?: number;
+  max_items?: number;
 }
 
 export interface StateTextMeta {

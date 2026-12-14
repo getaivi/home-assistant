@@ -105,12 +105,15 @@ export class AiviFieldRow extends LitElement {
         : nothing;
     const inTemplate =
       slotMode(this.bindings, field.key, field.source ? "entity" : "literal") === "template";
-    const own = fieldHint(
-      field.key,
-      this.editor.editorState.template,
-      inTemplate,
-      this.editor.editorState.kind,
-    );
+    // A custom template's input carries its own description.
+    const own =
+      field.hint ??
+      fieldHint(
+        field.key,
+        this.editor.editorState.template,
+        inTemplate,
+        this.editor.editorState.kind,
+      );
     const hint = idle ? (tOpt(`field-idle.${field.key}`) ?? own) : own;
     const hintEl = hint
       ? html`<div class=${set && !idle ? "fhint settled" : "fhint"}>${hint}</div>`

@@ -5,7 +5,7 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { feederNote } from "./aivi-feeder-warning";
 import type { AiviPanel } from "./aivi-panel";
-import { templateInfo } from "./const";
+import { CUSTOM_TEMPLATE, customLabel, type TemplateInfo, templateInfo } from "./const";
 import { define } from "./define";
 import {
   cardStatus,
@@ -16,7 +16,7 @@ import {
   type HubChip,
   matches,
 } from "./hub-filter";
-import { i18nLocale, t, tPlural, tSplit } from "./i18n";
+import { i18nLocale, t, tOpt, tPlural, tSplit } from "./i18n";
 import { icon } from "./icons";
 import { banner, note } from "./notice";
 import {
@@ -257,7 +257,7 @@ export class AiviWidgetCard extends LitElement {
     const w = this.remote ?? this.bound;
     if (!w) return nothing;
     const bound = this.bound;
-    const info = templateInfo(w.template);
+    const info = cardInfo(this.remote, bound);
     const supported = this.remote ? this.remote.supported !== false : true;
     const missingRemote = !this.remote && !this.offline;
     const summary = bound
@@ -283,7 +283,7 @@ export class AiviWidgetCard extends LitElement {
         : nothing
     }<div class="grow"></div><span class="chip secondary">${info.label}</span></div>${
       missingRemote && bound ? note("warn", t("hub.widget-gone"), { cls: "gone" }) : nothing
-    }<div class="sum">${summary}</div>${
+    }${bound?.stale ? note("warn", t("hub.custom-stale")) : nothing}<div class="sum">${summary}</div>${
       bound ? waitingNote(this.status, bound, "widget") : feederNote(this.panel, "widget", w.slug)
     }<div class="foot">${
       bound
@@ -332,7 +332,7 @@ class AiviActivityCard extends LitElement {
     const a = this.remote ?? this.bound;
     if (!a) return nothing;
     const bound = this.bound;
-    const info = templateInfo(a.template);
+    const info = cardInfo(this.remote, bound);
     const supported = this.remote ? this.remote.supported !== false : true;
     const missingRemote = !this.remote && !this.offline;
     cardPress(
@@ -360,7 +360,7 @@ class AiviActivityCard extends LitElement {
       : html`<span class=${`dot ${running ? "on" : "off"}`} title=${running ? t("hub.running-dot") : t("hub.idle-dot")}></span>`;
     return html`<div class="head">${dot}<span class="nm">${a.name}</span><aivi-feeder-warning .panel=${this.panel} .kind=${"activity"} .slug=${a.slug} .automations=${this.panel.automations}></aivi-feeder-warning><div class="grow"></div><span class="chip secondary">${info.label}</span></div>${
       missingRemote ? note("warn", t("hub.activity-gone"), { cls: "gone" }) : nothing
-    }<div class="sum">${bindingSummary(this.panel.hass, bound)}${
+    }${bound.stale ? note("warn", t("hub.custom-stale")) : nothing}<div class="sum">${bindingSummary(this.panel.hass, bound)}${
       bound.active
         ? html` · ${runsBefore}<b>${active?.attributes.friendly_name || bound.active}</b>${runsAfter}`
         : ""
@@ -369,6 +369,21 @@ class AiviActivityCard extends LitElement {
         @click=${() => this.panel.openActivityEditor(this.acc, this.remote, bound)}
       >${t("common.edit")}</button><aivi-unbind-button .panel=${this.panel} .acc=${this.acc} .bound=${bound}></aivi-unbind-button></div>`;
   }
+}
+
+/** What a card says of its template: a custom template's name and
+ * version, and why it can't be set up when it can't. */
+function cardInfo(remote: RemoteWidget | null, bound: BoundWidget | null): TemplateInfo {
+  const template = (remote ?? bound)?.template ?? "";
+  const info = templateInfo(template);
+  if (template !== CUSTOM_TEMPLATE) return info;
+  const custom = remote?.custom ?? bound?.custom;
+  const reason = remote?.custom?.reason;
+  return {
+    ...info,
+    label: customLabel(custom),
+    ...(reason ? { retired: tOpt(`hub.custom-${reason}`) ?? t("hub.unsupported") } : {}),
+  };
 }
 
 /** A hub card plus the facts the search/filter matches against. */

@@ -2,8 +2,10 @@
 // in memory only; what is saved goes through bindings.ts.
 
 import type { PreviewAs } from "../preview-as";
+import type { CustomRecord } from "./accounts";
 import type { Bindings } from "./bindings";
 import type { ContentSize, FieldFeedback, Waiting, WidgetContent } from "./content";
+import type { TemplateMeta } from "./meta";
 
 export type EditorKind = "widget" | "activity";
 
@@ -27,6 +29,11 @@ export interface EditorState {
    * integration's default. */
   throttle?: number | undefined;
   bindings: Bindings;
+  /** Custom templates only: the version being set up, and its form,
+   * from `aivi/custom_template`; undefined while loading, null when it
+   * can't be read (`customError` says why). */
+  custom?: { record: CustomRecord; template: TemplateMeta; offline: boolean } | null;
+  customError?: string | undefined;
   /** undefined = loading, null = unresolvable, object = content. */
   preview: WidgetContent | null | undefined;
   /** Per-field template feedback from the last preview; undefined until

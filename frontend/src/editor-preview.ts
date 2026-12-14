@@ -161,6 +161,7 @@ export class PreviewLoop implements ReactiveController {
         bindings,
         kind: editorState.kind,
         ...(states ? { states } : {}),
+        ...(editorState.custom ? { custom: editorState.custom.record } : {}),
       });
       if (seq !== this._requested) return;
       editorState.preview = res.content;
