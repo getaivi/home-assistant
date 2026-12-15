@@ -82,39 +82,21 @@ class ActivityInfo:
 
 
 @dataclass(frozen=True, slots=True)
-class TemplatePin:
-    """One of the account's widgets or Live Activities on a custom
-    template, and the version it draws."""
+class PinnedTemplate:
+    """The custom template version a widget or Live Activity draws, as
+    ``GET /widgets/{slug}/template`` (or ``/activities/...``) answers it:
+    which template and version, its number (``None`` for a draft), whether
+    it is released, the document's hash, and the template document, which
+    holds the ``inputs`` and ``actions`` a sender needs. ``name`` is the
+    template's name when Aivi says it."""
 
-    kind: str
-    slug: str
-    version_id: str
-
-
-@dataclass(frozen=True, slots=True)
-class TemplateItem:
-    """A custom template the account owns or draws, as ``GET
-    /templates?owner=any`` lists it: whose it is, its released version,
-    and which of the account's resources pin which version."""
-
-    id: str
-    name: str
-    mine: bool
-    released_version_id: str | None
-    released_number: str | None
-    update_available: bool
-    pins: tuple[TemplatePin, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class TemplateVersion:
-    """One version of a custom template: its number (``None`` for a
-    draft, or when Aivi did not say) and its template document, which
-    holds the ``inputs`` and ``actions`` a sender needs."""
-
+    template_id: str
     version_id: str
     number: str | None
+    released: bool
+    hash: str | None
     document: dict[str, Any]
+    name: str | None = None
 
 
 class SubscriptionState(StrEnum):
@@ -168,7 +150,31 @@ class AiviAuthError(AiviError):
 
 
 class AiviNotFoundError(AiviError):
-    """The widget no longer exists (HTTP 404)."""
+    """The widget no longer exists (HTTP 404). ``code`` is the refusal's
+    code when the body has one."""
+
+    def __init__(self, message: str = "", *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class AiviNotCustomError(AiviNotFoundError):
+    """The widget or Live Activity draws no custom template (HTTP 404
+    ``not_custom_template``)."""
+
+
+class AiviNoSuchCallError(AiviNotFoundError):
+    """The Aivi API has no such call (HTTP 404 ``{"detail": "Not
+    Found"}``, the framework's own answer): an older Aivi API."""
+
+
+class AiviRemovedError(AiviError):
+    """What was asked for was taken down (HTTP 410); ``code`` says what
+    (``template_removed``)."""
+
+    def __init__(self, message: str = "", *, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class AiviUnavailableError(AiviError):
@@ -270,22 +276,15 @@ class AiviClient(Protocol):
         ("ONGOING" starts/keeps it live, "IDLE" ends it)."""
         ...
 
-    async def list_templates(self) -> list[TemplateItem]:
-        """The custom templates the account owns or draws, with the
-        version each of its widgets and Live Activities pins. Raises
-        ``AiviNotFoundError`` from an Aivi API without custom templates."""
-        ...
-
-    async def get_template_version(
-        self, template_id: str, version_id: str
-    ) -> TemplateVersion:
-        """A version of one of the account's own templates, any version."""
-        ...
-
-    async def get_template_source(self, version_id: str) -> TemplateVersion:
-        """A version's document by its id: any version of the account's
-        own templates, or the released version of someone else's that the
-        account may view; ``AiviNotFoundError`` for anything else."""
+    async def get_pinned_template(self, kind: str, slug: str) -> PinnedTemplate:
+        """The custom template version a widget (``kind`` ``"widget"``) or
+        Live Activity (``"activity"``) draws, any version. Raises
+        ``AiviNotCustomError`` when it draws none, ``AiviNoSuchCallError``
+        when the Aivi API has no such call, ``AiviNotFoundError`` when the
+        resource is gone or the version is held back (``code``
+        ``version_unavailable``), ``AiviRemovedError`` when the template
+        was taken down, ``AiviUnavailableError`` while custom templates
+        are switched off."""
         ...
 
     def events(
@@ -321,12 +320,12 @@ class AiohttpAiviClient:
         """Every item of a paginated listing as (slug, name, template)."""
         return [_summary(item) for item in await self._items(path)]
 
-    async def _items(self, path: str, query: dict[str, str] | None = None) -> list[Any]:
+    async def _items(self, path: str) -> list[Any]:
         """Every item of a paginated listing, following ``next_cursor``
         until it is null."""
         items: list[Any] = []
         seen: set[str] = set()
-        params: dict[str, str | int] = {**(query or {}), "limit": PAGE_LIMIT}
+        params: dict[str, str | int] = {"limit": PAGE_LIMIT}
         while True:
             items_page, next_cursor = _page(await self._get(path, params))
             items.extend(items_page)
@@ -335,34 +334,12 @@ class AiohttpAiviClient:
             if next_cursor in seen or len(seen) >= MAX_PAGES:
                 raise AiviError(f"Aivi kept paging {path}")
             seen.add(next_cursor)
-            params = {**(query or {}), "limit": PAGE_LIMIT, "cursor": next_cursor}
+            params = {"limit": PAGE_LIMIT, "cursor": next_cursor}
 
-    async def list_templates(self) -> list[TemplateItem]:
-        try:
-            items = await self._items("/templates", {"owner": "any"})
-        except AiviUnavailableError as err:
-            if err.code != "rendering_disabled":
-                raise
-            # Others' templates are switched off on the server; the
-            # account's own still list.
-            items = await self._items("/templates")
-        return [_template_item(item) for item in items]
-
-    async def get_template_version(
-        self, template_id: str, version_id: str
-    ) -> TemplateVersion:
-        body = await self._get(
-            f"/templates/{quote(template_id, safe='')}"
-            f"/versions/{quote(version_id, safe='')}",
-            {},
-        )
-        return _template_version(body)
-
-    async def get_template_source(self, version_id: str) -> TemplateVersion:
-        body = await self._get(
-            f"/templates/versions/{quote(version_id, safe='')}/source", {}
-        )
-        return _template_source(body)
+    async def get_pinned_template(self, kind: str, slug: str) -> PinnedTemplate:
+        collection = "activities" if kind == "activity" else "widgets"
+        body = await self._get(f"/{collection}/{quote(slug, safe='')}/template", {})
+        return _pinned_template(body)
 
     async def _get(self, path: str, params: dict[str, str | int]) -> Any:
         try:
@@ -375,6 +352,12 @@ class AiohttpAiviClient:
                 if resp.status == 503:
                     raise AiviUnavailableError(
                         "Aivi API returned 503", code=_code(await resp.text())
+                    )
+                if resp.status == 404:
+                    raise _not_found(await resp.text())
+                if resp.status == 410:
+                    raise AiviRemovedError(
+                        "Aivi API returned 410", code=_code(await resp.text())
                     )
                 await _check(resp)
                 return await resp.json()
@@ -554,57 +537,57 @@ def _optional_str(value: Any) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _template_item(item: Any) -> TemplateItem:
-    """A ``LibraryItem`` of ``GET /templates`` as a ``TemplateItem``. Pins
-    of a kind this version does not know are left out."""
-    try:
-        released = item.get("released")
-        pins = tuple(
-            TemplatePin(str(pin["kind"]), str(pin["slug"]), str(pin["version_id"]))
-            for pin in item.get("pinned") or ()
-            if isinstance(pin, dict)
-        )
-        return TemplateItem(
-            id=str(item["id"]),
-            name=str(item["name"]),
-            mine=item.get("mine") is True,
-            released_version_id=_optional_str(
-                released.get("version_id") if isinstance(released, dict) else None
-            ),
-            released_number=_optional_str(
-                released.get("number") if isinstance(released, dict) else None
-            ),
-            update_available=item.get("update_available") is True,
-            pins=pins,
-        )
-    except (KeyError, TypeError, AttributeError) as err:
-        raise AiviError("Malformed response from Aivi") from err
-
-
-def _template_version(body: Any) -> TemplateVersion:
-    """A ``Version`` (the owner's view) as a ``TemplateVersion``."""
-    if not isinstance(body, dict) or not isinstance(body.get("body"), dict):
+def _pinned_template(body: Any) -> PinnedTemplate:
+    """A pinned version as ``PinnedTemplate``. The document arrives as an
+    object; a document sent as JSON text is read too."""
+    if not isinstance(body, dict):
         raise AiviError("Malformed response from Aivi")
-    return TemplateVersion(
-        version_id=str(body.get("id", "")),
+    document = body.get("document")
+    if isinstance(document, str):
+        try:
+            document = json.loads(document)
+        except ValueError:
+            document = None
+    template_id, version_id = body.get("template_id"), body.get("version_id")
+    if not (
+        isinstance(document, dict)
+        and isinstance(template_id, str)
+        and template_id
+        and isinstance(version_id, str)
+        and version_id
+    ):
+        raise AiviError("Malformed response from Aivi")
+    released = body.get("released")
+    return PinnedTemplate(
+        template_id=template_id,
+        version_id=version_id,
         number=_optional_str(body.get("number")),
-        document=body["body"],
+        # A flag, or when the version was released.
+        released=released is True or isinstance(released, str),
+        hash=_optional_str(body.get("hash")),
+        document=document,
+        name=_optional_str(body.get("name")),
     )
 
 
-def _template_source(body: Any) -> TemplateVersion:
-    """A ``TemplateSource`` (the document as text) as a
-    ``TemplateVersion``; it carries no number."""
-    source = body.get("source") if isinstance(body, dict) else None
+def _not_found(body: str) -> AiviNotFoundError:
+    """A 404 as its typed error: ``not_custom_template`` for a resource
+    that draws no custom template, the framework's bare ``Not Found`` for
+    a call the Aivi API doesn't have."""
+    code = _code(body)
+    if code == "not_custom_template":
+        return AiviNotCustomError("Not a custom template", code=code)
+    if code is None and _detail(body) == "Not Found":
+        return AiviNoSuchCallError("No such call")
+    return AiviNotFoundError("Not found", code=code)
+
+
+def _detail(body: str) -> Any:
+    """The ``detail`` of an error body, when it has one."""
     try:
-        document = json.loads(source) if isinstance(source, str) else None
-    except ValueError:
-        document = None
-    if not isinstance(document, dict):
-        raise AiviError("Malformed response from Aivi")
-    return TemplateVersion(
-        version_id=str(body.get("version_id", "")), number=None, document=document
-    )
+        return json.loads(body).get("detail")
+    except (ValueError, AttributeError):
+        return None
 
 
 def _code(body: str) -> str | None:

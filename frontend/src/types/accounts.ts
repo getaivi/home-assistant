@@ -42,8 +42,8 @@ export interface CustomRecord {
 }
 
 /** A listed custom widget's or Live Activity's template: its version,
- * or why it can't be read (`reason`: not_pinned, update_in_app,
- * not_found, unsupported, cannot_connect). */
+ * or why it can't be read (`reason`: not_custom, gone, unavailable,
+ * removed, unsupported, cannot_connect). */
 export interface CustomInfo {
   template_id?: string;
   version_id?: string;

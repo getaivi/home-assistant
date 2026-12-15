@@ -194,6 +194,15 @@ export interface Waiting {
   reading: string | null;
 }
 
+/** Something a custom template's values leave out right now ("problems"
+ * in the aivi/preview result): where in the values (`pointer`), the field
+ * or property row it is shown under (`address`), and why. */
+export interface ValueProblem {
+  pointer: string;
+  address: string;
+  message: string;
+}
+
 /** Per-value render feedback for sourced bindings ("fields" in the
  * aivi/preview result), keyed by the value's address: `<key>` and its
  * sub-slots (`<key>__color`), `<key>.<entity id>.<option>` for a selected

@@ -12,7 +12,13 @@ import type {
   RemoteWidget,
 } from "./types/accounts";
 import type { Bindings } from "./types/bindings";
-import type { ContentSize, FieldFeedback, Waiting, WidgetContent } from "./types/content";
+import type {
+  ContentSize,
+  FieldFeedback,
+  ValueProblem,
+  Waiting,
+  WidgetContent,
+} from "./types/content";
 import type { EditorKind, SuggestRejected } from "./types/editor";
 import type { HassLike } from "./types/hass";
 import type { Meta, TemplateMeta } from "./types/meta";
@@ -202,6 +208,8 @@ export class AiviApi {
     size?: ContentSize;
     /** While content is null: the field it waits on. */
     waiting?: Waiting;
+    /** Custom templates: what the values leave out right now. */
+    problems?: ValueProblem[];
   }> {
     return this._call(
       { type: "aivi/preview", ...req },
@@ -210,6 +218,7 @@ export class AiviApi {
         fields: optional(isRecord),
         size: optional(isRecord),
         waiting: optional(isRecord),
+        problems: optional(isList),
       },
     );
   }

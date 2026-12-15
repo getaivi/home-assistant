@@ -20,7 +20,6 @@ from .api import (
     ActivityInfo,
     AiviClient,
     AiviError,
-    AiviNotFoundError,
     AiviSubscriptionError,
     WidgetInfo,
     client_for,
@@ -47,7 +46,14 @@ from .custom import (
     is_custom,
     record_of,
 )
-from .custom.pins import Pins, UnreadableError, async_pins, async_record
+from .custom.pins import (
+    Pins,
+    Unreadable,
+    UnreadableError,
+    async_pins,
+    async_record,
+)
+from .custom.pins import info as pin_info
 from .editor import async_preview, save_problem, slug_taken, stored_bindings
 from .inputs import account_inputs
 from .metadata import describe_registry, describe_template
@@ -290,29 +296,15 @@ def ws_templates(
     )
 
 
-async def _pins(client: AiviClient, listed: list[Any]) -> tuple[Pins, str | None]:
-    """The custom resources of a listing with their versions, and why
-    they can't be read when they can't. Nothing is asked when the
-    listing has no custom resource (an older Aivi API never lists one)."""
-    if not any(item.template == CUSTOM_TEMPLATE for item in listed):
-        return {}, None
-    try:
-        return await async_pins(client), None
-    except AiviNotFoundError:
-        # An Aivi API that lists custom resources but has no templates.
-        return {}, "unsupported"
-    except AiviSubscriptionError:
-        raise
-    except AiviError:
-        return {}, "cannot_connect"
+async def _pins(client: AiviClient, kind: str, listed: list[Any]) -> Pins:
+    """The pinned versions of a listing's custom resources. Nothing is
+    asked when it has none (an older Aivi API never lists one)."""
+    custom = [item.slug for item in listed if item.template == CUSTOM_TEMPLATE]
+    return await async_pins(client, kind, custom) if custom else {}
 
 
 def _remote_item(
-    kind: str,
-    item: WidgetInfo | ActivityInfo,
-    registry: TemplateRegistry,
-    pins: Pins,
-    reason: str | None,
+    item: WidgetInfo | ActivityInfo, registry: TemplateRegistry, pins: Pins
 ) -> RemoteItem:
     """One listed widget or Live Activity, as the panel lists it."""
     if item.template != CUSTOM_TEMPLATE:
@@ -322,15 +314,13 @@ def _remote_item(
             "template": item.template,
             "supported": registry.is_supported(item.template),
         }
-    pinned = pins.get((kind, item.slug))
+    record = pins.get(item.slug, Unreadable.CANNOT_CONNECT)
     return {
         "slug": item.slug,
         "name": item.name,
         "template": item.template,
-        "supported": pinned is not None and pinned.readable,
-        "custom": pinned.info()
-        if pinned is not None
-        else {"reason": reason or "not_pinned"},
+        "supported": isinstance(record, CustomRecord),
+        "custom": pin_info(record),
     }
 
 
@@ -368,7 +358,7 @@ def _listing(
                 raise runtime.inactive
             client = client_for(hass, entry)
             listed = await fetch(client)
-            pins, reason = await _pins(client, listed)
+            pins = await _pins(client, kind, listed)
         except AiviSubscriptionError as err:
             if runtime is not None:
                 runtime.async_subscription_inactive(err)
@@ -383,8 +373,8 @@ def _listing(
             if pins:
                 # The panel opening is when a moved version is most
                 # likely noticed: the owner just updated it in the app.
-                await runtime.async_check_pins(pins)
-        items = [_remote_item(kind, item, registry, pins, reason) for item in listed]
+                await runtime.async_check_pins(kind, pins)
+        items = [_remote_item(item, registry, pins) for item in listed]
         connection.send_result(msg["id"], {key: items})
 
     return handler
@@ -727,6 +717,20 @@ async def ws_defaults(
     connection.send_result(msg["id"], {"bindings": bindings})
 
 
+def _stored_record(entry: AiviConfigEntry, kind: str, slug: str) -> CustomRecord | None:
+    """The version an existing binding of ``slug`` was saved for."""
+    return next(
+        (
+            record
+            for sub in entry.subentries.values()
+            if sub.subentry_type == kind
+            and sub.data.get(CONF_SLUG) == slug
+            and (record := record_of(sub.data)) is not None
+        ),
+        None,
+    )
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "aivi/custom_template",
@@ -750,32 +754,23 @@ async def ws_custom_template(
     if (entry := _account(hass, connection, msg)) is None:
         return
     kind, slug = msg["kind"], msg["slug"]
-    client = client_for(hass, entry)
     try:
-        pins = await async_pins(client)
-        record = await async_record(client, pins.get((kind, slug)))
+        record = await async_record(client_for(hass, entry), kind, slug)
     except UnreadableError as err:
-        connection.send_error(msg["id"], err.reason.value, str(err))
-        return
-    except AiviNotFoundError:
-        connection.send_error(
-            msg["id"], "unsupported", "This Aivi API has no custom templates"
-        )
-        return
+        if err.reason is not Unreadable.UNAVAILABLE:
+            connection.send_error(msg["id"], err.reason.value, str(err))
+            return
+        # Held back for a while: as while Aivi can't be asked.
+        stored = _stored_record(entry, kind, slug)
+        if stored is None:
+            connection.send_error(msg["id"], err.reason.value, str(err))
+            return
+        record, offline = stored, True
     except AiviSubscriptionError as err:
         connection.send_error(msg["id"], "subscription_inactive", str(err))
         return
     except AiviError as err:
-        stored = next(
-            (
-                record
-                for sub in entry.subentries.values()
-                if sub.subentry_type == kind
-                and sub.data.get(CONF_SLUG) == slug
-                and (record := record_of(sub.data)) is not None
-            ),
-            None,
-        )
+        stored = _stored_record(entry, kind, slug)
         if stored is None:
             connection.send_error(msg["id"], "cannot_connect", str(err))
             return

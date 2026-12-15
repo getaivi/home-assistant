@@ -4,7 +4,7 @@
 import type { PreviewAs } from "../preview-as";
 import type { CustomRecord } from "./accounts";
 import type { Bindings } from "./bindings";
-import type { ContentSize, FieldFeedback, Waiting, WidgetContent } from "./content";
+import type { ContentSize, FieldFeedback, ValueProblem, Waiting, WidgetContent } from "./content";
 import type { TemplateMeta } from "./meta";
 
 export type EditorKind = "widget" | "activity";
@@ -45,6 +45,9 @@ export interface EditorState {
   /** A switchboard's size as Aivi will measure it, from the last
    * preview; undefined for other templates. */
   size?: ContentSize | undefined;
+  /** Custom templates: what the last preview leaves out of the values
+   * and why, each under the field or property it is about. */
+  problems?: ValueProblem[] | undefined;
   saving: boolean;
   /** The Suggest conversation so far, oldest first (in memory only). */
   chat: ChatTurn[];

@@ -28,14 +28,15 @@ from custom_components.aivi.api import (
     ActivityInfo,
     AiviAuthError,
     AiviError,
+    AiviNoSuchCallError,
+    AiviNotCustomError,
     AiviNotFoundError,
     AiviSubscriptionError,
     AiviValidationError,
+    PinnedTemplate,
     StreamCursor,
     SubscriptionState,
     SubscriptionStatus,
-    TemplateItem,
-    TemplateVersion,
     WidgetInfo,
 )
 from custom_components.aivi.const import (
@@ -99,13 +100,14 @@ class FakeAiviClient:
         self.refusal_retry = 1.0
         # The Last-Event-ID each open resumed from (None: a fresh stream).
         self.resumed_from: list[str | None] = []
-        # Custom templates: the listing (``GET /templates?owner=any``),
-        # versions by id (the owner's view and the public source alike),
-        # and an Aivi API without templates while ``no_templates``.
-        self.templates: list[TemplateItem] = []
-        self.versions: dict[str, TemplateVersion] = {}
+        # Custom templates: the version each resource pins, by kind and
+        # slug (``GET /widgets/{slug}/template``), and an Aivi API without
+        # that call while ``no_templates``.
+        self.pinned: dict[tuple[str, str], PinnedTemplate] = {}
         self.no_templates = False
         self.template_reads = 0
+        #: What reading a resource's pinned version raises instead.
+        self.pin_errors: dict[tuple[str, str], Exception] = {}
 
     async def list_widgets(self) -> list[WidgetInfo]:
         self.listings += 1
@@ -117,26 +119,19 @@ class FakeAiviClient:
         self._check_account()
         return list(self.activities)
 
-    async def list_templates(self) -> list[TemplateItem]:
+    async def get_pinned_template(self, kind: str, slug: str) -> PinnedTemplate:
         self._check_templates()
-        return list(self.templates)
-
-    async def get_template_version(
-        self, template_id: str, version_id: str
-    ) -> TemplateVersion:
-        self._check_templates()
-        if version_id not in self.versions:
-            raise AiviNotFoundError
-        return self.versions[version_id]
-
-    async def get_template_source(self, version_id: str) -> TemplateVersion:
-        return await self.get_template_version("", version_id)
+        if (error := self.pin_errors.get((kind, slug))) is not None:
+            raise error
+        if (kind, slug) not in self.pinned:
+            raise AiviNotCustomError(code="not_custom_template")
+        return self.pinned[kind, slug]
 
     def _check_templates(self) -> None:
         self.template_reads += 1
         self._check_account()
         if self.no_templates:
-            raise AiviNotFoundError
+            raise AiviNoSuchCallError
 
     async def get_subscription(self) -> SubscriptionStatus:
         """Like ``GET /account``: answered whatever the subscription."""

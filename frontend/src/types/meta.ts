@@ -77,6 +77,42 @@ export interface FieldMeta {
   hint?: string;
   /** Custom templates: what the input's schema says of it. */
   input?: InputSchemaMeta;
+  /** Custom templates: the input's name as a label ("Line color"). */
+  label?: string;
+  /** Custom templates, objects and arrays: how else the input can be fed
+   * than as one value (`<key>__mode`): "properties" (an object, each
+   * property a row of its own) or "entities" (an array, one item per
+   * entity), then "value". */
+  modes?: InputMode[];
+  /** Custom templates, an object fed by its properties: each property's
+   * row, keyed by its address (`trip.from`). */
+  properties?: FieldMeta[];
+  /** Custom templates, an array built from entities: its items. */
+  item?: ItemMeta;
+}
+
+/** How a custom template's object or array input is fed. */
+export type InputMode = "properties" | "entities" | "value";
+
+/** One property of an array's object items, as an entity is read into
+ * it. */
+export interface ItemPropertyMeta {
+  name: string;
+  label: string;
+  required: boolean;
+  kind: string;
+  options?: string[];
+  hint?: string;
+  input: InputSchemaMeta;
+}
+
+/** An array's items: one value each (`kind`), or objects
+ * (`properties`). */
+export interface ItemMeta {
+  kind: string;
+  options?: string[];
+  input: InputSchemaMeta;
+  properties?: ItemPropertyMeta[];
 }
 
 /** A custom template input's schema, as the form shows it. */

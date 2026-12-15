@@ -19,9 +19,11 @@ FRONTEND = ROOT / "custom_components" / "aivi" / "frontend"
 # Gzipped bytes. The editor is CodeMirror's view, state, language,
 # autocomplete and commands (about 106 KB, with the drawn caret and
 # selection the expanded editor keeps in view without the focus) plus the
-# Jinja support. Each pattern matches exactly one built file.
+# Jinja support. The panel grew by custom templates' object and list
+# inputs (fed by property, from entities). Each pattern matches exactly
+# one built file.
 BUDGETS = {
-    "aivi-panel.js": 155_000,
+    "aivi-panel.js": 158_000,
     "aivi-code-editor-*.js": 125_000,
 }
 

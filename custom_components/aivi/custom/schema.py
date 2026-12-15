@@ -25,6 +25,19 @@ RESERVED: Final = frozenset({"template", "tap_url"})
 #: The action kinds a template may declare.
 ACTION_KINDS: Final = ("button", "toggle")
 
+#: The Aivi formats of an object input: an icon (an SF Symbol name, or its
+#: object) and a value (text, or its object), as built-in templates take
+#: them.
+AIVI_ICON: Final = "aivi-icon"
+AIVI_VALUE: Final = "aivi-value"
+
+
+def addressable(name: str) -> bool:
+    """Whether a nested property's name can be part of a binding address
+    (``trip.from``, ``trip.from__entity``): any name but one holding the
+    address's own separators. Such a property is fed with its object."""
+    return bool(name) and "." not in name and "__" not in name
+
 
 @dataclass(frozen=True, slots=True)
 class InputSpec:
@@ -47,6 +60,37 @@ class InputSpec:
     renamed_from: tuple[str, ...] = ()
     items: InputSpec | None = None
     properties: tuple[InputSpec, ...] = ()
+
+    @property
+    def leaf(self) -> bool:
+        """Whether the input holds one value: a scalar, or an Aivi icon
+        or value (one text, or its object)."""
+        return self.type not in ("array", "object") or self.format in (
+            AIVI_ICON,
+            AIVI_VALUE,
+        )
+
+    @property
+    def splittable(self) -> bool:
+        """Whether an object input can be fed property by property: it
+        has properties, and each one it can't be fed without has an
+        address."""
+        return (
+            self.type == "object"
+            and not self.leaf
+            and any(addressable(prop.name) for prop in self.properties)
+            and all(addressable(prop.name) for prop in self.properties if prop.needed)
+        )
+
+    @property
+    def listable(self) -> bool:
+        """Whether an array input can be built from a list of entities,
+        one item each: items of one value, or objects."""
+        return (
+            self.type == "array"
+            and self.items is not None
+            and self.items.type != "array"
+        )
 
     @property
     def needed(self) -> bool:
@@ -98,12 +142,17 @@ def parse_spec(
     items = parse_spec(schema.get("items")) if kind == "array" else None
     if kind == "array" and items is None:
         return None
-    properties = parse_properties(schema) if kind == "object" else ()
+    fmt = schema.get("format")
+    # An Aivi icon or value has no properties of its own.
+    properties = (
+        parse_properties(schema)
+        if kind == "object" and fmt not in (AIVI_ICON, AIVI_VALUE)
+        else ()
+    )
     enum = schema.get("enum")
     renamed = schema.get("x-renamed-from")
     description = schema.get("description")
     unit = schema.get("x-unit")
-    fmt = schema.get("format")
     return InputSpec(
         type=kind,
         name=name,
@@ -119,7 +168,10 @@ def parse_spec(
         max_length=_count(schema.get("maxLength")),
         max_items=_count(schema.get("maxItems")),
         format=fmt if isinstance(fmt, str) else None,
-        renamed_from=tuple(r for r in renamed if isinstance(r, str))
+        # One former name, or a list of them.
+        renamed_from=(renamed,)
+        if isinstance(renamed, str)
+        else tuple(r for r in renamed if isinstance(r, str))
         if isinstance(renamed, list)
         else (),
         items=items,

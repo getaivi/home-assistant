@@ -273,11 +273,12 @@
       "paused-mark": "Paused",
       "account-ended": "Subscription ended {date}",
       "custom-stale": "Its template has a new version that needs inputs this one isn't fed. Nothing is sent until you edit it and save.",
-      "custom-not_pinned": "Its template can't be read. Pick a template for it in the Aivi app.",
-      "custom-update_in_app": "It draws an older version of a template you don't own. Update it in the Aivi app to set it up.",
-      "custom-not_found": "Its template is gone. Pick another one in the Aivi app.",
-      "custom-unsupported": "This Aivi server has no custom templates yet.",
-      "custom-cannot_connect": "Couldn't read its template from Aivi. Refresh to try again."
+      "custom-unsupported": "This Aivi server can't hand custom templates to Home Assistant yet.",
+      "custom-cannot_connect": "Couldn't read its template from Aivi. Refresh to try again.",
+      "custom-not_custom": "It no longer draws a custom template. Refresh to see what it draws now.",
+      "custom-gone": "It's gone from Aivi. Refresh to update the list.",
+      "custom-removed": "Its template was taken down by Aivi. Pick another one in the Aivi app.",
+      "custom-unavailable": "Aivi holds its template back for now. Try again later."
     },
     "editor": {
       "activity-chip": "Live Activity",
@@ -297,11 +298,12 @@
       "leave-discard": "Discard",
       "custom-loading": "Reading the template from Aivi…",
       "custom-offline": "Aivi is unreachable, so this is the version you saved last. It may not be the one the widget draws now.",
-      "custom-not_pinned": "Its template can't be read. Pick a template for it in the Aivi app.",
-      "custom-update_in_app": "It draws an older version of a template you don't own. Update it in the Aivi app to set it up.",
-      "custom-not_found": "Its template is gone. Pick another one in the Aivi app.",
-      "custom-unsupported": "This Aivi server has no custom templates yet.",
-      "custom-cannot_connect": "Couldn't read its template from Aivi. Try again in a moment."
+      "custom-unsupported": "This Aivi server can't hand custom templates to Home Assistant yet.",
+      "custom-cannot_connect": "Couldn't read its template from Aivi. Try again in a moment.",
+      "custom-not_custom": "It no longer draws a custom template. Go back and refresh to see what it draws now.",
+      "custom-gone": "It's gone from Aivi. Go back and refresh the list.",
+      "custom-removed": "Its template was taken down by Aivi. Pick another one in the Aivi app to set it up.",
+      "custom-unavailable": "Aivi holds its template back for now. Try again later."
     },
     "presses": {
       "count": "×{count}",
@@ -1022,7 +1024,8 @@
       "custom": {
         "label": "Custom",
         "hint": "A template made in the Aivi app",
-        "version": "{name} v{number}"
+        "version": "{name} v{number}",
+        "version-only": "Custom v{number}"
       }
     },
     "field-label": {
@@ -1209,7 +1212,8 @@
       "stale-never": "Never",
       "throttle-label": "Update at most every",
       "throttle-hint": "iOS allows a Live Activity about 240 updates. Changes in between are held back and the latest goes out when the time is up; starting and ending are never delayed.",
-      "throttle-off": "Every change (no limit)"
+      "throttle-off": "Every change (no limit)",
+      "stale-hint-custom": "Once the values are this old without an update, the template shows them as outdated, the way its author designed it."
     },
     "duration": {
       "seconds-one": "{count} second",
@@ -1487,6 +1491,32 @@
       "hours-other": "every {count} hours",
       "days-one": "every day",
       "days-other": "every {count} days"
+    },
+    "custom-input": {
+      "mode-label": "How {field} is fed",
+      "mode-properties": "By property",
+      "mode-entities": "From entities",
+      "properties-label": "The properties of {field}",
+      "value-hint-object": "One JSON object, typed here or given whole by an attribute or a template.",
+      "value-hint-array": "One JSON list, typed here or given whole by an attribute or a template.",
+      "entities-hint": "One item per entity, in this order. Each item reads the same things from its entity.",
+      "entities-label": "The entities of {field}, in order",
+      "reads-title": "Each item reads",
+      "read-label": "What {property} reads",
+      "read-item": "Each item",
+      "read-none": "Nothing",
+      "read-choose": "Choose…",
+      "read-state": "Its state",
+      "read-attribute": "An attribute",
+      "read-name": "Its name",
+      "read-entity_id": "Its entity ID",
+      "read-last_reported": "When it last reported",
+      "read-fixed": "A fixed value",
+      "read-attribute-label": "The attribute {property} reads",
+      "read-attribute-pick": "Pick an attribute…",
+      "read-attribute-none": "Add an entity to list its attributes.",
+      "read-fixed-label": "The fixed value of {property}",
+      "read-json-placeholder": "JSON"
     }
   },
   "entity": {

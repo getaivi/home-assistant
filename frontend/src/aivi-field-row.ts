@@ -21,6 +21,7 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import type { AiviEditor } from "./aivi-editor";
 import { fieldHint } from "./const";
+import { problemNotes } from "./custom-inputs";
 import { define } from "./define";
 import { isBound } from "./editor-validation";
 import { plainBody } from "./field-controls";
@@ -37,8 +38,9 @@ import { urlSuggestions } from "./url-suggestions";
 import { labelFor } from "./util";
 import { markerKey, slotMode } from "./value-source";
 
-/** Kinds whose control needs the form's full width. */
-const BLOCK_KINDS = new Set(["rows", "segments", "colors", "points"]);
+/** Kinds whose control needs the form's full width: a custom template's
+ * object and list hold rows of their own. */
+const BLOCK_KINDS = new Set(["rows", "segments", "colors", "points", "object", "array"]);
 
 export class AiviFieldRow extends LitElement {
   static override properties = {
@@ -86,6 +88,7 @@ export class AiviFieldRow extends LitElement {
     const field = this.field;
     const label =
       this.label ??
+      field.label ??
       labelFor(field.key, this.editor?.editorState.template, this.editor?.editorState.kind);
     const idle = this._idle(field);
     this.headControl = nothing;
@@ -126,7 +129,9 @@ export class AiviFieldRow extends LitElement {
       field.required ? this._badge() : nothing
     }${this._placement()}</div>${
       block ? hintEl : nothing
-    }<div class="fmain">${main}${block ? nothing : hintEl}</div><div class="fsrc">${this.headControl}</div>${
+    }<div class="fmain">${main}${block ? nothing : hintEl}${
+      field.input ? problemNotes(this.editor.editorState.problems, field.key) : nothing
+    }</div><div class="fsrc">${this.headControl}</div>${
       extras === nothing ? nothing : html`<div class="fmain r2 wide">${extras}</div>`
     }${field.kind === "icon" ? iconRows(this, field) : nothing}`;
   }

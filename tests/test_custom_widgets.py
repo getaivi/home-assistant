@@ -4,6 +4,7 @@ version, and their presses delivered as events and answered."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -13,10 +14,11 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.aivi.api import (
+    AiviNotFoundError,
+    AiviRemovedError,
+    AiviUnavailableError,
     AiviValidationError,
-    TemplateItem,
-    TemplatePin,
-    TemplateVersion,
+    PinnedTemplate,
     WidgetInfo,
 )
 from custom_components.aivi.const import (
@@ -91,19 +93,33 @@ def record(version_id: str = "ver_1", doc: dict[str, Any] = DOC_1) -> CustomReco
     )
 
 
-def pin(fake: FakeAiviClient, version_id: str, *, mine: bool = True) -> None:
-    """The plant widget draws ``version_id`` of the account's template."""
-    fake.templates = [
-        TemplateItem(
-            id="tpl_1",
-            name="Plant",
-            mine=mine,
-            released_version_id="ver_1",
-            released_number="1.0",
-            update_available=False,
-            pins=(TemplatePin("widget", "plant", version_id),),
-        )
-    ]
+#: The versions of the plant template: number and document.
+VERSIONS: dict[str, tuple[str | None, dict[str, Any]]] = {
+    "ver_1": ("1.0", DOC_1),
+    "ver_2": ("2.0", DOC_2),
+    "ver_3": ("3.0", DOC_3),
+}
+
+
+def pin(
+    fake: FakeAiviClient,
+    version_id: str,
+    *,
+    digest: str | None = None,
+    doc: dict[str, Any] | None = None,
+    name: str | None = "Plant",
+) -> None:
+    """The plant widget draws ``version_id`` of the plant template."""
+    number, document = VERSIONS.get(version_id, (None, DOC_1))
+    fake.pinned[("widget", "plant")] = PinnedTemplate(
+        template_id="tpl_1",
+        version_id=version_id,
+        number=number,
+        released=number is not None,
+        hash=digest,
+        document=doc or document,
+        name=name,
+    )
 
 
 def plant_subentry(bindings: dict[str, Any] | None = None) -> ConfigSubentryData:
@@ -125,11 +141,6 @@ def plant_subentry(bindings: dict[str, Any] | None = None) -> ConfigSubentryData
 
 @pytest.fixture(autouse=True)
 def versions(fake_client: FakeAiviClient) -> None:
-    fake_client.versions = {
-        "ver_1": TemplateVersion("ver_1", "1.0", DOC_1),
-        "ver_2": TemplateVersion("ver_2", "2.0", DOC_2),
-        "ver_3": TemplateVersion("ver_3", "3.0", DOC_3),
-    }
     pin(fake_client, "ver_1")
 
 
@@ -154,6 +165,22 @@ async def test_a_custom_widget_is_fed_its_values(
 
     # The values by input name, coerced, and no template key.
     assert fake_client.last_push == ("plant", {"moisture": 62})
+
+
+@pytest.mark.parametrize("stale_after", [None, 3600])
+async def test_staleness_is_the_widgets_setting_never_content(
+    hass: HomeAssistant, fake_client: FakeAiviClient, stale_after: int | None
+) -> None:
+    """Unset unless picked; picked, it goes as the widget's `stale_after`
+    and the template reads `$stale` itself."""
+    subentry = plant_subentry()
+    if stale_after is not None:
+        subentry["data"] = {**subentry["data"], "stale_after": stale_after}
+
+    await setup_plant(hass, subentry)
+
+    assert fake_client.last_push == ("plant", {"moisture": 62})
+    assert fake_client.stale_afters[-1] == stale_after
 
 
 async def test_it_runs_without_aivi_answering_for_templates(
@@ -235,10 +262,10 @@ async def test_a_version_that_needs_new_inputs_pauses_the_widget(
     )
 
 
-async def test_an_unreadable_new_version_pauses_the_widget_too(
+async def test_a_widget_that_no_longer_draws_the_template_pauses(
     hass: HomeAssistant, fake_client: FakeAiviClient
 ) -> None:
-    pin(fake_client, "ver_9")
+    fake_client.pinned.clear()
 
     entry = await setup_plant(hass)
 
@@ -247,6 +274,85 @@ async def test_an_unreadable_new_version_pauses_the_widget_too(
         lambda: plant_subentry_id(entry) in entry.runtime_data.stale,
         "paused",
     )
+
+
+async def test_an_aivi_without_the_call_changes_nothing(
+    hass: HomeAssistant, fake_client: FakeAiviClient
+) -> None:
+    """An older Aivi API (or one rolled back) answers 404 for the pinned
+    version: bindings keep running on the version they store."""
+    fake_client.no_templates = True
+
+    entry = await setup_plant(hass)
+    await hass.async_block_till_done()
+
+    assert plant_subentry_id(entry) not in entry.runtime_data.stale
+    assert fake_client.last_push == ("plant", {"moisture": 62})
+
+
+@pytest.mark.parametrize(
+    ("error", "paused"),
+    [
+        (AiviNotFoundError(code="version_unavailable"), False),
+        (AiviUnavailableError(code="rendering_disabled"), False),
+        (AiviNotFoundError("Widget not found"), False),
+        (AiviRemovedError(code="template_removed"), True),
+    ],
+)
+async def test_what_a_version_aivi_holds_back_does(
+    hass: HomeAssistant, fake_client: FakeAiviClient, error: Exception, paused: bool
+) -> None:
+    """Held back for a while, switched off, or the widget gone: the binding
+    runs as it is. Taken down: it stops."""
+    fake_client.pin_errors["widget", "plant"] = error
+
+    entry = await setup_plant(hass)
+    await hass.async_block_till_done()
+
+    if paused:
+        await until(
+            hass, lambda: plant_subentry_id(entry) in entry.runtime_data.stale, "paused"
+        )
+    else:
+        assert plant_subentry_id(entry) not in entry.runtime_data.stale
+        assert fake_client.last_push == ("plant", {"moisture": 62})
+
+
+async def test_another_503_is_aivi_unreachable(
+    hass: HomeAssistant, fake_client: FakeAiviClient, hass_ws_client
+) -> None:
+    fake_client.pin_errors["widget", "plant"] = AiviUnavailableError(code="other")
+    entry = await setup_plant(hass)
+    ws = await hass_ws_client(hass)
+
+    listing = {"type": "aivi/widgets", "entry_id": entry.entry_id}
+    widgets = {w["slug"]: w for w in (await ws_call(ws, listing))["result"]["widgets"]}
+
+    assert widgets["plant"]["custom"] == {"reason": "cannot_connect"}
+
+
+async def test_a_changed_draft_is_followed_by_its_hash(
+    hass: HomeAssistant, fake_client: FakeAiviClient
+) -> None:
+    """A draft can change under the same version id: the document's hash
+    says it did."""
+    pin(fake_client, "ver_1", digest="aaa")
+    subentry = plant_subentry()
+    subentry["data"] = {
+        **subentry["data"],
+        "custom": replace(record(), hash="aaa").as_stored(),
+    }
+    entry = await setup_plant(hass, subentry)
+    await hass.async_block_till_done()
+    assert fake_client.last_push == ("plant", {"moisture": 62})
+
+    # The draft renamed its input, under the same id.
+    pin(fake_client, "ver_1", digest="bbb", doc=DOC_2, name=None)
+    await entry.runtime_data.async_check_pins()
+    await until(hass, lambda: fake_client.last_push == ("plant", {"level": 62}), "v1'")
+    stored = record_of(entry.subentries[plant_subentry_id(entry)].data)
+    assert stored is not None
+    assert (stored.hash, stored.name) == ("bbb", "Plant")
 
 
 async def test_refused_values_check_the_version_again(
@@ -274,8 +380,8 @@ async def test_refused_values_check_the_version_again(
     freezer.tick(PIN_CHECK_INTERVAL)
     pin(fake_client, "ver_2")
     await refuse("42")
-    # The listing, and the new version's inputs.
-    assert fake_client.template_reads == reads + 3
+    # One call answers the version and its inputs.
+    assert fake_client.template_reads == reads + 2
     fake_client.push_error = None
     hass.states.async_set("sensor.soil", "43")
     await advance(hass, 10)
@@ -354,24 +460,35 @@ async def test_the_panel_lists_custom_widgets_with_their_version(
 
     widgets = {w["slug"]: w for w in (await ws_call(ws, listing))["result"]["widgets"]}
     assert widgets["plant"]["supported"] is True
-    assert widgets["plant"]["custom"]["version_id"] == "ver_1"
-    assert widgets["plant"]["custom"]["number"] == "1.0"
+    assert widgets["plant"]["custom"] == {
+        "template_id": "tpl_1",
+        "version_id": "ver_1",
+        "name": "Plant",
+        "number": "1.0",
+    }
     assert "custom" not in widgets["laundry"]
 
-    # Someone else's template, pinned to an older release: not readable.
-    pin(fake_client, "ver_0", mine=False)
+    # Any version is read, someone else's older release too.
+    pin(fake_client, "ver_0", name=None)
+    widgets = {w["slug"]: w for w in (await ws_call(ws, listing))["result"]["widgets"]}
+    assert widgets["plant"]["supported"] is True
+    assert widgets["plant"]["custom"]["name"] == ""
+
+    fake_client.pinned.clear()
     widgets = {w["slug"]: w for w in (await ws_call(ws, listing))["result"]["widgets"]}
     assert widgets["plant"]["supported"] is False
-    assert widgets["plant"]["custom"]["readable"] is False
-
-    fake_client.templates = []
-    widgets = {w["slug"]: w for w in (await ws_call(ws, listing))["result"]["widgets"]}
-    assert widgets["plant"]["custom"] == {"reason": "not_pinned"}
+    assert widgets["plant"]["custom"] == {"reason": "not_custom"}
 
     fake_client.no_templates = True
     widgets = {w["slug"]: w for w in (await ws_call(ws, listing))["result"]["widgets"]}
     assert widgets["plant"]["custom"] == {"reason": "unsupported"}
     assert widgets["laundry"]["supported"] is True
+
+    fake_client.no_templates = False
+    pin(fake_client, "ver_1")
+    fake_client.reachable = False
+    msg = await ws_call(ws, listing)
+    assert not msg["success"]
 
 
 async def test_listing_a_moved_version_follows_it(
@@ -432,13 +549,27 @@ async def test_the_editor_reads_the_version_the_widget_draws(
     assert msg["error"]["code"] == "cannot_connect"
 
 
+def _held_back(fake: FakeAiviClient, slug: str = "plant") -> None:
+    fake.pin_errors["widget", slug] = AiviNotFoundError(code="version_unavailable")
+
+
 @pytest.mark.parametrize(
     ("setup", "code"),
     [
-        (lambda fake: setattr(fake, "templates", []), "not_pinned"),
-        (lambda fake: pin(fake, "ver_0", mine=False), "update_in_app"),
-        (lambda fake: pin(fake, "ver_9"), "not_found"),
+        (lambda fake: fake.pinned.clear(), "not_custom"),
         (lambda fake: setattr(fake, "no_templates", True), "unsupported"),
+        (
+            lambda fake: fake.pin_errors.update(
+                {("widget", "plant"): AiviRemovedError(code="template_removed")}
+            ),
+            "removed",
+        ),
+        (
+            lambda fake: fake.pin_errors.update(
+                {("widget", "plant"): AiviNotFoundError("Widget not found")}
+            ),
+            "gone",
+        ),
     ],
 )
 async def test_the_editor_says_why_a_version_cannot_be_read(
@@ -454,6 +585,24 @@ async def test_the_editor_says_why_a_version_cannot_be_read(
     )
 
     assert msg["error"]["code"] == code
+
+
+async def test_the_editor_shows_the_saved_version_while_one_is_held_back(
+    hass: HomeAssistant, fake_client: FakeAiviClient, hass_ws_client
+) -> None:
+    entry = await setup_plant(hass)
+    _held_back(fake_client)
+    ws = await hass_ws_client(hass)
+    ask = {"type": "aivi/custom_template", "entry_id": entry.entry_id, "slug": "plant"}
+
+    msg = await ws_call(ws, ask)
+    assert msg["result"]["offline"] is True
+    assert msg["result"]["custom"]["version_id"] == "ver_1"
+
+    # Nothing saved to show: it says why.
+    _held_back(fake_client, "fern")
+    msg = await ws_call(ws, {**ask, "slug": "fern"})
+    assert msg["error"]["code"] == "unavailable"
 
 
 async def test_an_edit_without_a_version_keeps_the_stored_one(

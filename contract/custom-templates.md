@@ -11,40 +11,45 @@ it once the public document carries these endpoints.
 `GET /widgets` and `GET /activities` list it with `"template": "custom"`.
 Nothing else in the item changes.
 
-## Which version a resource draws
+## Which version a resource draws, and its document
 
-`GET /templates?owner=any` pages like the other listings (`items`,
-`next_cursor`). Each item:
+`GET /widgets/{slug}/template` and `GET /activities/{slug}/template`, with
+the API token, answer the version the resource pins, whoever's template it
+is and whichever version (a draft through Develop, an older release of
+someone else's template):
 
 ```json
 {
-  "id": "tpl_...",
-  "name": "Plant",
-  "mine": true,
-  "released": {"version_id": "ver_...", "number": "1.2"},
-  "update_available": false,
-  "pinned": [
-    {"kind": "widget", "id": "...", "slug": "plant", "version_id": "ver_..."}
-  ]
+  "template_id": "0193...",
+  "version_id": "0193...",
+  "number": "1.0",
+  "released": true,
+  "hash": "<sha256 of the canonical document>",
+  "document": {"inputs": {...}, "actions": {...}, "...": "..."}
 }
 ```
 
-`released` is null for a template with no release. A 503 with
-`{"code": "rendering_disabled"}` means templates of others are off; the
-integration then lists without `owner` (the account's own templates). A
-404 means an Aivi API without custom templates.
-
-## A version's inputs and actions
-
-- `GET /templates/{template_id}/versions/{version_id}`: the owner's view,
-  any version. The integration reads `number` and `body` (the template
-  document) from it.
-- `GET /templates/versions/{version_id}/source`: `{"version_id", "source"}`,
-  the document as JSON text. For someone else's template only its current
-  release; anything else is a 404.
+`number` is null for a draft (`released: false`). A draft can change under
+the same `version_id`; `hash` says it did. The response has no template
+name: the panel names a version by its number when Aivi doesn't say one
+(an optional `name` is read when present). The document may come as JSON
+text too.
 
 The integration reads only `inputs` (a JSON Schema subset) and `actions`
-(`{id: {"kind": "button" | "toggle"}}`) from the document.
+(`{id: {"kind": "button" | "toggle"}}`) from the document; everything else
+in it (`assets`, `image.interpolation`, ...) is left alone.
+
+Refusals, and what the integration does with them:
+
+| Answer | Reason in the panel | A stored binding |
+|---|---|---|
+| 404 `not_custom_template` | `not_custom` | stops |
+| 404 `version_unavailable` | `unavailable` | runs as it is |
+| 503 `rendering_disabled` | `unavailable` | runs as it is |
+| 410 `template_removed` | `removed` | stops |
+| 404 `{"detail": "Not Found"}` (no such call) | `unsupported` | runs as it is |
+| other 404 (no such widget or activity) | `gone` | runs as it is |
+| unreachable, other 503 | `cannot_connect` | runs as it is |
 
 ## Pushing values
 

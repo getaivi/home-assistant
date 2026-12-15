@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from ..blocks import Block
 from ..inputs import InputEvent
+from ..sources import StateResolver
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -56,6 +57,12 @@ class TemplateDef:
     # Why a save of these bindings is refused, beyond what every template
     # checks; None when it may go ahead.
     save_problem: Callable[[dict[str, Any]], str | None] | None = None
+    # What the preview says is left out of the content right now and why,
+    # as ``{"pointer", "address", "message"}`` (a custom template's
+    # values checked against its inputs); None for templates that don't.
+    explain: Callable[[dict[str, Any], StateResolver], list[dict[str, str]]] | None = (
+        None
+    )
     # The size Aivi checks the content against its cap at: the editor
     # shows it, and content over the cap is not sent.
     measure: Measure | None = None

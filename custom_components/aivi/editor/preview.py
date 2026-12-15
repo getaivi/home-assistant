@@ -134,7 +134,9 @@ async def async_preview(
     that measures its content (a switchboard) also gets ``size``: the
     bytes Aivi measures against its cap. Battery rows get their charging
     sensor as a save would fill it in. ``states`` previews the widget as
-    if those entities read so (``_PreviewResolver``)."""
+    if those entities read so (``_PreviewResolver``). A template that
+    explains its content (a custom one) adds ``problems``: what is left
+    out right now and why."""
     bindings = with_companions(hass, template, bindings)
     history = HistoryCache()
     await history.async_refresh(hass, engine.history_queries(template, bindings))
@@ -145,6 +147,9 @@ async def async_preview(
     blocker = engine.blocker(template, bindings, resolver) if content is None else None
     if blocker is not None:
         result["waiting"] = blocker.as_dict()
+    problems = template.explain(bindings, resolver) if template.explain else None
+    if problems:
+        result["problems"] = problems
     if content is not None and template.measure is not None:
         result["size"] = {
             "bytes": template.measure(content),

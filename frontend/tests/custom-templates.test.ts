@@ -89,12 +89,16 @@ describe("the hub card", () => {
     expect(text($(plantCard(panel), ".chip"))).toBe("Plant v1.0");
   });
 
-  it("says why a version can't be set up", async () => {
-    const panel = await mountPanel(
-      customHass(() => Promise.resolve({}), { reason: "update_in_app" }),
-    );
+  it("names the version alone when Aivi names no template", async () => {
+    const panel = await mountPanel(customHass(() => Promise.resolve({}), { ...RECORD, name: "" }));
     await until(() => $$(sr(panel), "aivi-widget-card").length > 3, "cards");
-    expect(text($(plantCard(panel), ".sum"))).toContain("Update it in the Aivi app");
+    expect(text($(plantCard(panel), ".chip"))).toBe("Custom v1.0");
+  });
+
+  it("says why a version can't be set up", async () => {
+    const panel = await mountPanel(customHass(() => Promise.resolve({}), { reason: "not_custom" }));
+    await until(() => $$(sr(panel), "aivi-widget-card").length > 3, "cards");
+    expect(text($(plantCard(panel), ".sum"))).toContain("no longer draws a custom template");
     expect(text($(plantCard(panel), ".chip"))).toBe("Custom");
   });
 });
@@ -140,10 +144,12 @@ describe("the editor", () => {
 
   it("says why the version can't be read", async () => {
     const panel = await mountPanel(
-      customHass(() => Promise.reject({ code: "not_found", message: "gone" })),
+      customHass(() => Promise.reject({ code: "not_custom", message: "gone" })),
     );
     openPlant(panel);
     await until(() => !!sr(panel).querySelector("aivi-editor .hero-empty h2"), "error card");
-    expect(text($(sr(panel), "aivi-editor .hero-empty"))).toContain("Its template is gone");
+    expect(text($(sr(panel), "aivi-editor .hero-empty"))).toContain(
+      "no longer draws a custom template",
+    );
   });
 });

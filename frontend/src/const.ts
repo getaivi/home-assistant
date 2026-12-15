@@ -71,10 +71,14 @@ export function templateInfo(slug: string): TemplateInfo {
  * version stored with it (`BoundWidget.custom`). */
 export const CUSTOM_TEMPLATE = "custom";
 
-/** How a custom template is named: its name and version number, or the
- * generic label while neither is known. */
+/** How a custom template is named: its name and version number, its
+ * version alone while Aivi names no template, or the generic label while
+ * neither is known. */
 export function customLabel(info: { name?: string; number?: string | null } | undefined): string {
-  if (!info?.name) return templateInfo(CUSTOM_TEMPLATE).label;
+  if (!info?.name)
+    return info?.number != null
+      ? t("template.custom.version-only", { number: info.number })
+      : templateInfo(CUSTOM_TEMPLATE).label;
   return info.number != null
     ? t("template.custom.version", { name: info.name, number: info.number })
     : info.name;

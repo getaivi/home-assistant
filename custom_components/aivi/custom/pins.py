@@ -1,91 +1,54 @@
-"""Which version of a custom template a widget or Live Activity draws, its
-inputs read from Aivi, and what a stored binding becomes when the version
-moves.
+"""Which version of a custom template a widget or Live Activity draws, read
+from Aivi, and what a stored binding becomes when the version moves.
 
-Aivi has no call that answers a resource's version directly: ``GET
-/templates?owner=any`` lists the templates the account owns or draws, each
-with the resources pinned to it (``pinned``). The version's document then
-comes from the owner's view of the version for the account's own template,
-any version; for someone else's template (from Discover or a link) only
-its current release can be read, so a widget pinned to an older release of
-it is set up once its owner updates it in the app.
+``GET /widgets/{slug}/template`` (and ``/activities/...``) answers the
+version a resource pins with its template document, whoever's template it
+is and whichever version: one call per resource, with an API token.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+import asyncio
+from collections.abc import Iterable, Mapping
 from enum import StrEnum
-from typing import Any
+from typing import Any, Final
 
 from ..api import (
     AiviClient,
+    AiviError,
+    AiviNoSuchCallError,
+    AiviNotCustomError,
     AiviNotFoundError,
-    TemplateItem,
-    TemplatePin,
+    AiviRemovedError,
+    AiviSubscriptionError,
+    AiviUnavailableError,
+    PinnedTemplate,
 )
-from ..sourcing import read_source
+from .nested import bound, top_name
 from .schema import InputSpec
 from .template import CustomRecord
+
+#: How many pinned versions are read at once for a listing.
+CONCURRENCY: Final = 4
 
 
 class Unreadable(StrEnum):
     """Why a custom resource's version can't be read."""
 
-    #: Aivi lists no pin for the slug (it changed meanwhile).
-    NOT_PINNED = "not_pinned"
-    #: Someone else's template, pinned to a version other than its
-    #: current release: update the widget in the Aivi app first.
-    UPDATE_IN_APP = "update_in_app"
-    #: Aivi answered that the version isn't there for this account.
-    NOT_FOUND = "not_found"
-
-
-@dataclass(frozen=True, slots=True)
-class Pinned:
-    """A custom resource, the template it draws and the version it pins."""
-
-    item: TemplateItem
-    pin: TemplatePin
-
-    @property
-    def readable(self) -> bool:
-        """Whether the pinned version's document can be read."""
-        return self.item.mine or self.pin.version_id == self.item.released_version_id
-
-    @property
-    def number(self) -> str | None:
-        """The pinned version's number, when the listing says it."""
-        if self.pin.version_id == self.item.released_version_id:
-            return self.item.released_number
-        return None
-
-    def info(self) -> dict[str, Any]:
-        """The resource's template as the panel lists it."""
-        return {
-            "template_id": self.item.id,
-            "version_id": self.pin.version_id,
-            "name": self.item.name,
-            "number": self.number,
-            "mine": self.item.mine,
-            "update_available": self.item.update_available,
-            "readable": self.readable,
-        }
-
-
-#: Custom resources by kind and slug.
-type Pins = dict[tuple[str, str], Pinned]
-
-
-async def async_pins(client: AiviClient) -> Pins:
-    """Every custom resource of the account with its template and version.
-    Raises the client's errors (``AiviNotFoundError`` from an Aivi API
-    without custom templates)."""
-    return {
-        (pin.kind, pin.slug): Pinned(item, pin)
-        for item in await client.list_templates()
-        for pin in item.pins
-    }
+    #: Aivi says the resource draws no custom template (it changed
+    #: meanwhile).
+    NOT_CUSTOM = "not_custom"
+    #: The resource is gone from Aivi (deleted meanwhile).
+    GONE = "gone"
+    #: Someone else's version Aivi holds back for now (quarantine), or
+    #: custom templates switched off for a while: nothing to follow yet.
+    UNAVAILABLE = "unavailable"
+    #: Someone else's template was taken down.
+    REMOVED = "removed"
+    #: An Aivi API without the call.
+    UNSUPPORTED = "unsupported"
+    #: Aivi could not be asked.
+    CANNOT_CONNECT = "cannot_connect"
 
 
 class UnreadableError(Exception):
@@ -94,50 +57,98 @@ class UnreadableError(Exception):
         self.reason = reason
 
 
-async def async_record(client: AiviClient, pinned: Pinned | None) -> CustomRecord:
-    """The record of a resource's pinned version, read from Aivi. Raises
-    ``UnreadableError`` when it can't be read, and the client's other
-    errors."""
-    if pinned is None:
-        raise UnreadableError(Unreadable.NOT_PINNED)
-    if not pinned.readable:
-        raise UnreadableError(Unreadable.UPDATE_IN_APP)
-    item, pin = pinned.item, pinned.pin
-    try:
-        if item.mine:
-            version = await client.get_template_version(item.id, pin.version_id)
-        else:
-            version = await client.get_template_source(pin.version_id)
-    except AiviNotFoundError as err:
-        raise UnreadableError(Unreadable.NOT_FOUND) from err
+def record_from(pinned: PinnedTemplate) -> CustomRecord:
+    """The record a binding stores for a pinned version. Its name is
+    empty when Aivi does not say it: the panel then names it by its
+    version alone."""
     return CustomRecord.from_document(
-        version.document,
-        template_id=item.id,
-        version_id=pin.version_id,
-        name=item.name,
-        number=version.number or pinned.number,
+        pinned.document,
+        template_id=pinned.template_id,
+        version_id=pinned.version_id,
+        name=pinned.name or "",
+        number=pinned.number,
+        hash=pinned.hash,
     )
 
 
-def is_bound(spec: InputSpec, bindings: Mapping[str, Any]) -> bool:
-    """Whether a binding gives the input a value of its own: a source or
-    a fixed value."""
-    data = dict(bindings)
-    if read_source(spec.name, data) is not None:
-        return True
-    fixed = data.get(spec.name)
-    return fixed is not None and not (isinstance(fixed, str) and not fixed.strip())
+async def async_record(client: AiviClient, kind: str, slug: str) -> CustomRecord:
+    """The record of the version ``slug`` pins now, read from Aivi.
+    Raises ``UnreadableError`` when Aivi says it can't be read, and the
+    client's other errors (a subscription that ended among them)."""
+    try:
+        pinned = await client.get_pinned_template(kind, slug)
+    except AiviNotCustomError as err:
+        raise UnreadableError(Unreadable.NOT_CUSTOM) from err
+    except AiviNoSuchCallError as err:
+        raise UnreadableError(Unreadable.UNSUPPORTED) from err
+    except AiviNotFoundError as err:
+        reason = (
+            Unreadable.UNAVAILABLE
+            if err.code == "version_unavailable"
+            else Unreadable.GONE
+        )
+        raise UnreadableError(reason) from err
+    except AiviRemovedError as err:
+        raise UnreadableError(Unreadable.REMOVED) from err
+    except AiviUnavailableError as err:
+        if err.code != "rendering_disabled":
+            raise
+        raise UnreadableError(Unreadable.UNAVAILABLE) from err
+    return record_from(pinned)
+
+
+#: The records of a listing's custom resources by slug, or why each can't
+#: be read.
+type Pins = dict[str, CustomRecord | Unreadable]
+
+
+async def async_pins(client: AiviClient, kind: str, slugs: Iterable[str]) -> Pins:
+    """The pinned versions of a listing's custom resources (by slug),
+    read a few at a time. A resource that can't be read says why; a
+    subscription that ended raises."""
+    gate = asyncio.Semaphore(CONCURRENCY)
+
+    async def one(slug: str) -> CustomRecord | Unreadable:
+        async with gate:
+            try:
+                return await async_record(client, kind, slug)
+            except UnreadableError as err:
+                return err.reason
+            except AiviSubscriptionError:
+                raise
+            except AiviError:
+                return Unreadable.CANNOT_CONNECT
+
+    listed = list(dict.fromkeys(slugs))
+    found = await asyncio.gather(*(one(slug) for slug in listed))
+    return dict(zip(listed, found, strict=True))
+
+
+def info(record: CustomRecord | Unreadable) -> dict[str, Any]:
+    """A listed resource's template as the panel shows it: its version,
+    or why it can't be read (``reason``)."""
+    if isinstance(record, Unreadable):
+        return {"reason": record.value}
+    return {
+        "template_id": record.template_id,
+        "version_id": record.version_id,
+        "name": record.name,
+        "number": record.number,
+    }
 
 
 def missing_inputs(
     specs: tuple[InputSpec, ...], bindings: Mapping[str, Any]
 ) -> list[str]:
     """The inputs a push must carry that the binding leaves unbound."""
-    return [spec.name for spec in specs if spec.needed and not is_bound(spec, bindings)]
+    data = dict(bindings)
+    return [
+        spec.name for spec in specs if spec.needed and not bound(spec, spec.name, data)
+    ]
 
 
 def _keys_of(name: str, bindings: Mapping[str, Any]) -> list[str]:
-    return [key for key in bindings if key == name or key.startswith(f"{name}__")]
+    return [key for key in bindings if top_name(key) == name]
 
 
 def migrate(
@@ -145,9 +156,10 @@ def migrate(
 ) -> tuple[dict[str, Any], list[str]]:
     """A binding made for another version, brought to ``record``'s: an
     input the new version renamed (``x-renamed-from``) keeps its binding
-    under the new name, and bindings of inputs it no longer has are
-    dropped. Returns the new bindings and the inputs the new version needs
-    that they leave unbound (none: it runs as it is)."""
+    under the new name, nested properties included, and bindings of inputs
+    it no longer has are dropped. Returns the new bindings and the inputs
+    the new version needs that they leave unbound (none: it runs as it
+    is)."""
     specs = record.specs
     out = dict(bindings)
     for spec in specs:
@@ -159,5 +171,5 @@ def migrate(
         for key in _keys_of(former, out):
             out[spec.name + key[len(former) :]] = out.pop(key)
     names = {spec.name for spec in specs} | {"tap_url"}
-    kept = {key: value for key, value in out.items() if key.split("__")[0] in names}
+    kept = {key: value for key, value in out.items() if top_name(key) in names}
     return kept, missing_inputs(specs, kept)

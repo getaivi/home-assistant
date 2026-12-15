@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { AiviFieldRow } from "./aivi-field-row";
 import { mentionsEntity } from "./const";
+import { inputControl } from "./custom-inputs";
 import { fieldUrlProblem, isUrlField } from "./editor-validation";
 import {
   attributeMenu,
@@ -36,7 +37,8 @@ export function plainBody(row: AiviFieldRow, field: FieldMeta, idle: boolean): u
   const b = row.bindings;
   const editor = row.editor;
   const meta = editor.panel.meta;
-  const label = labelFor(field.key);
+  // A custom template's input names itself.
+  const label = field.label ?? labelFor(field.key);
   const preview = (): void => editor.schedulePreview();
   const orSourced = (literal: () => unknown): unknown => {
     const slot = field.slots?.[""];
@@ -145,30 +147,37 @@ export function plainBody(row: AiviFieldRow, field: FieldMeta, idle: boolean): u
           }}
         ></aivi-icon-field>`,
       );
-    default: {
-      const url = isUrlField(field);
-      const noteId = `${field.key}-urlnote`;
-      return orSourced(() => {
-        const problem = url ? fieldUrlProblem(field, asString(b[field.key]) ?? "") : null;
-        return html`<input
-            type="text"
-            class=${(problem ? "bad" : "") + (SHORT_KEYS.has(field.key) ? " short" : "")}
-            aria-label=${label}
-            aria-invalid=${problem ? "true" : "false"}
-            aria-describedby=${problem ? noteId : nothing}
-            placeholder=${placeholder(row, field.key) ?? nothing}
-            value=${asString(b[field.key]) ?? ""} spellcheck="false"
-            @input=${(e: Event) => {
-              const v = (e.target as HTMLInputElement).value;
-              if (v) b[field.key] = v;
-              else delete b[field.key];
-              preview();
-              if (url) editor.updateValidation();
-            }}
-          />${problem ? note("error", t(problem), { id: noteId, role: "alert" }) : nothing}`;
-      });
-    }
+    case "object":
+    case "array":
+      return inputControl(row, field, label, () => textInput(row, field, label));
+    default:
+      return orSourced(() => textInput(row, field, label));
   }
+}
+
+/** A text field's input, with its URL check where it holds a link. */
+function textInput(row: AiviFieldRow, field: FieldMeta, label: string): TemplateResult {
+  const b = row.bindings;
+  const editor = row.editor;
+  const url = isUrlField(field);
+  const noteId = `${field.key}-urlnote`;
+  const problem = url ? fieldUrlProblem(field, asString(b[field.key]) ?? "") : null;
+  return html`<input
+      type="text"
+      class=${(problem ? "bad" : "") + (SHORT_KEYS.has(field.key) ? " short" : "")}
+      aria-label=${label}
+      aria-invalid=${problem ? "true" : "false"}
+      aria-describedby=${problem ? noteId : nothing}
+      placeholder=${placeholder(row, field.key) ?? nothing}
+      value=${asString(b[field.key]) ?? ""} spellcheck="false"
+      @input=${(e: Event) => {
+        const v = (e.target as HTMLInputElement).value;
+        if (v) b[field.key] = v;
+        else delete b[field.key];
+        editor.schedulePreview();
+        if (url) editor.updateValidation();
+      }}
+    />${problem ? note("error", t(problem), { id: noteId, role: "alert" }) : nothing}`;
 }
 
 /** The dial's span, where both ends are typed. */

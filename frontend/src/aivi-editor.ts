@@ -31,6 +31,7 @@ import { FormSpotlight } from "./editor-spotlight";
 import { isBound, oversize } from "./editor-validation";
 import { t, tOpt } from "./i18n";
 import { icon } from "./icons";
+import { seedModes } from "./input-modes";
 import { note } from "./notice";
 import { isFirstBind } from "./onboarding";
 import type { PreviewAs } from "./preview-as";
@@ -139,11 +140,15 @@ export class AiviEditor extends LitElement {
         editorState.slug,
       );
       editorState.custom = { record: res.custom, template: res.template, offline: !!res.offline };
+      // Objects and lists that hold nothing yet start fed by property or
+      // from entities: where a form starts, not a change made here.
+      seedModes(res.template.fields, editorState.bindings);
     } catch (err) {
       editorState.custom = null;
       editorState.customError = customProblem(err);
     }
     if (this.panel.editorState !== editorState) return;
+    this._leave.rebase();
     this._gen++;
     this.requestUpdate();
     if (editorState.custom) this.schedulePreview(0);

@@ -127,6 +127,21 @@ export const formStyles = css`
     padding: var(--aivi-sp1) 0 var(--aivi-sp1) var(--aivi-sp3);
     display: flex; flex-direction: column; align-items: stretch; gap: var(--aivi-sp2); }
 
+  /* A custom template's object by property: its rows on the fold's rail,
+     a full field row each. A list from entities: the entities, then what
+     each item reads, one option row per property. */
+  .subfields { margin-top: var(--aivi-sp1); gap: var(--aivi-sp3); }
+  .reads { margin-top: var(--aivi-sp2); }
+  .readrow > .k { gap: 6px; }
+  .readctl { display: flex; flex-wrap: wrap; gap: var(--aivi-sp1) var(--aivi-sp2); }
+  .readctl > select, .readctl > input { flex: 1 1 160px; width: auto; }
+  .readctl > .fhint { flex-basis: 100%; }
+  .ordhead .eid { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; font-family: ui-monospace, Menlo, monospace;
+    font-size: var(--aivi-fs-xs); color: var(--aivi-muted); }
+  .vproblems { display: flex; flex-direction: column; gap: var(--aivi-sp1);
+    margin-top: var(--aivi-sp2); }
+
   .seg { display: inline-flex; background: var(--aivi-field); border: 1px solid var(--aivi-line);
     border-radius: var(--aivi-r-md); padding: 2px; }
   .seg button { border: 0; background: none; border-radius: var(--aivi-r-sm); padding: var(--aivi-sp1) 11px;
