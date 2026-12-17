@@ -5,7 +5,8 @@
 #   docker compose up --build
 #
 # Home Assistant boots already onboarded and auto-logs-in (throwaway box),
-# with the Aivi integration mounted and demo entities ready. The mock Aivi
+# with the Aivi integration mounted, the account connected to the mock and
+# demo entities ready. The mock Aivi
 # API validates every request against contract/aivi-openapi.json and shows
 # every push at http://localhost:8099.
 services:
@@ -18,6 +19,10 @@ services:
     # seed is authoritative until it has booted coherently once. When the
     # Dev owner is present, only missing files are filled in, so refresh
     # tokens issued at runtime survive restarts.
+    #
+    # Then seed/account.py connects the Aivi account to the mock (token
+    # `dev`), once per config dir: a marker file keeps it from coming back
+    # after you remove or change the entry. AIVI_QA_ACCOUNT=0 skips it.
     entrypoint:
       - /bin/bash
       - -c
@@ -28,11 +33,15 @@ services:
         else
         for f in /seed/.storage/*; do dst="/config/.storage/$$(basename "$$f")"; [ -e "$$dst" ] || cp -r "$$f" "$$dst"; done;
         fi;
+        python3 /seed/account.py;
         exec /init
     environment:
       # Point the integration's default API base at the mock, so you never
       # need Advanced Mode to try it. Any token is accepted.
       AIVI_BASE_URL: "http://mock-aivi:8080"
+      # 0 boots without the account connected (`make e2e` connects it
+      # through the config flow).
+      AIVI_QA_ACCOUNT: ${AIVI_QA_ACCOUNT:-1}
     ports:
       - "8123:8123"
     volumes:
