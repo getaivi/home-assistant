@@ -103,6 +103,23 @@ input_number:
     initial: 11
     mode: box
     unit_of_measurement: kW
+  # A second car, for Car 2 of the Car Charging widget.
+  car2_battery:
+    name: Second car battery
+    min: 0
+    max: 100
+    step: 1
+    initial: 88
+    unit_of_measurement: "%"
+    icon: mdi:car-electric
+  car2_range:
+    name: Second car range
+    min: 0
+    max: 600
+    step: 1
+    initial: 410
+    mode: box
+    unit_of_measurement: km
 
 input_select:
   car_charge_state:
@@ -114,6 +131,15 @@ input_select:
       - complete
       - error
     initial: charging
+  car2_charge_state:
+    name: Second car charge state
+    options:
+      - unplugged
+      - plugged
+      - charging
+      - complete
+      - error
+    initial: plugged
 
 input_text:
   washer_state:

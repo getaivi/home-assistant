@@ -12,6 +12,10 @@ an object or an array is ``<address>__mode``:
   or a template giving the whole object or list);
 - ``"properties"``: an object built from its properties, each at its own
   address, recursively;
+- ``"items"``: an array of a fixed number of items,
+  ``<address>__count`` (cut to ``maxItems``), each an input of its own at
+  ``<address>.<index>`` (``cars.0``, ``cars.0.name__entity``), fed every
+  way an input is, recursively;
 - ``"entities"``: an array with one item per entity of
   ``<address>__entities`` (in that order, cut to ``maxItems``), each built
   by ``<address>__read``: for object items a read per property, for items
@@ -47,6 +51,9 @@ from .schema import AIVI_ICON, InputSpec, addressable
 MODE: Final = "mode"
 PROPERTIES: Final = "properties"
 ENTITIES: Final = "entities"
+ITEMS: Final = "items"
+#: ``<address>__count``: how many items an array of fixed items has.
+COUNT: Final = "count"
 #: ``<address>__entities`` and ``<address>__read`` (``ENTITIES``).
 ENTITY_LIST: Final = "entities"
 READ: Final = "read"
@@ -72,6 +79,7 @@ MARKERS: Final = (
     MODE,
     ENTITY_LIST,
     READ,
+    COUNT,
 )
 
 #: The most dropped items one input explains; the rest are counted.
@@ -103,14 +111,30 @@ def pointer_part(name: str) -> str:
 
 
 def mode_of(spec: InputSpec, address: str, data: dict[str, Any]) -> str | None:
-    """How the input at ``address`` is fed: ``PROPERTIES``, ``ENTITIES``,
-    or ``None`` for one value."""
+    """How the input at ``address`` is fed: ``PROPERTIES``, ``ITEMS``,
+    ``ENTITIES``, or ``None`` for one value."""
     mode = data.get(marker(address, MODE))
     if mode == PROPERTIES and spec.splittable:
         return PROPERTIES
+    if mode == ITEMS and spec.listable:
+        return ITEMS
     if mode == ENTITIES and spec.listable:
         return ENTITIES
     return None
+
+
+def item_count(spec: InputSpec, address: str, data: dict[str, Any]) -> int:
+    """How many fixed items the array at ``address`` has, cut to its
+    ``maxItems``."""
+    raw = data.get(marker(address, COUNT))
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+        return 0
+    return raw if spec.max_items is None else min(raw, spec.max_items)
+
+
+def item_addresses(spec: InputSpec, address: str, data: dict[str, Any]) -> list[str]:
+    """The addresses of an array's fixed items, in order."""
+    return [child(address, str(i)) for i in range(item_count(spec, address, data))]
 
 
 def properties_of(spec: InputSpec) -> tuple[InputSpec, ...]:
@@ -207,6 +231,12 @@ def bound(spec: InputSpec, address: str, data: dict[str, Any]) -> bool:
                 for prop in props
                 if prop.needed
             ) and any(bound(prop, child(address, prop.name), data) for prop in props)
+        case "items":
+            items = spec.items
+            return items is not None and any(
+                bound(items, where, data)
+                for where in item_addresses(spec, address, data)
+            )
         case "entities":
             return bool(entity_ids(address, data))
     if read_source(address, data) is not None:
@@ -254,6 +284,8 @@ class Resolution:
         match mode_of(spec, address, self.data):
             case "properties":
                 return self._properties(spec, address, pointer)
+            case "items":
+                return self._items(spec, address, pointer)
             case "entities":
                 return self._entities(spec, address, pointer)
         value = slot_of(spec).resolve(address, self.data, self.resolver)
@@ -285,6 +317,34 @@ class Resolution:
         if not any_bound or lacking:
             return None
         return complete(spec, out)
+
+    def _items(self, spec: InputSpec, address: str, pointer: str) -> list[Any] | None:
+        """The fixed items that have a value, in order; an item without
+        one is left out of the list."""
+        items = spec.items
+        if items is None:  # not listable
+            return None
+        out: list[Any] = []
+        for index, where in enumerate(item_addresses(spec, address, self.data)):
+            at = f"{pointer}/{index}"
+            if not bound(items, where, self.data):
+                self.note(at, where, f"Item {index + 1} is left out: it is not set.")
+                continue
+            value = self.value(items, where, at)
+            if value is None:
+                self.note(at, where, f"Item {index + 1} is left out: it has no value.")
+                continue
+            out.append(value)
+        if not out:
+            return None
+        if spec.min_items is not None and len(out) < spec.min_items:
+            self.note(
+                pointer,
+                address,
+                f"It needs at least {spec.min_items} items with a value.",
+            )
+            return None
+        return out
 
     def _entities(
         self, spec: InputSpec, address: str, pointer: str
@@ -429,6 +489,10 @@ def slot_uses(spec: InputSpec, address: str, data: dict[str, Any]) -> Iterator[S
         case "properties":
             for prop in properties_of(spec):
                 yield from slot_uses(prop, child(address, prop.name), data)
+        case "items":
+            if spec.items is not None:
+                for where in item_addresses(spec, address, data):
+                    yield from slot_uses(spec.items, where, data)
         case "entities":
             return
         case _:
@@ -443,6 +507,12 @@ def entities(spec: InputSpec, address: str, data: dict[str, Any]) -> set[str]:
             found: set[str] = set()
             for prop in properties_of(spec):
                 found |= entities(prop, child(address, prop.name), data)
+            return found
+        case "items":
+            found = set()
+            if spec.items is not None:
+                for where in item_addresses(spec, address, data):
+                    found |= entities(spec.items, where, data)
             return found
         case "entities":
             limit = spec.max_items
@@ -485,10 +555,45 @@ def save_problem(
                 if (found := save_problem(prop, where, data, named)) is not None:
                     return found
             return None
+        case "items":
+            return _items_problem(spec, address, data, path)
         case "entities":
             return _entities_problem(spec, address, data, path)
     if (found := literal_problem(spec, data.get(address))) is not None:
         return f"The value of {path} doesn't fit the template: {found}"
+    return None
+
+
+def _holds_any(address: str, data: dict[str, Any]) -> bool:
+    """Whether the binding sets anything at or under ``address``, but how
+    it is fed."""
+    mode = marker(address, MODE)
+    return any(
+        _has_fixed(value) and value not in ([], {})
+        for key, value in data.items()
+        if key != mode
+        and not key.endswith("__watched")
+        and (key == address or key.startswith((f"{address}.", f"{address}__")))
+    )
+
+
+def _items_problem(
+    spec: InputSpec, address: str, data: dict[str, Any], path: str
+) -> str | None:
+    raw = data.get(marker(address, COUNT))
+    if raw is not None and (
+        isinstance(raw, bool) or not isinstance(raw, int) or raw < 0
+    ):
+        return f"{path} must count its items"
+    items = spec.items
+    if items is None:  # not listable
+        return None
+    for index, where in enumerate(item_addresses(spec, address, data)):
+        named = f"{path}[{index + 1}]"
+        if not bound(items, where, data) and not _holds_any(where, data):
+            return f"{named} has nothing set: set it or remove it"
+        if (found := save_problem(items, where, data, named)) is not None:
+            return found
     return None
 
 

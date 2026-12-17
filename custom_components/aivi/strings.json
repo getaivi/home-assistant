@@ -1495,7 +1495,11 @@
     "custom-input": {
       "mode-label": "How {field} is fed",
       "mode-properties": "By property",
-      "mode-entities": "From entities",
+      "mode-items": "Item by item",
+      "mode-entities": "One entity per item (reads attributes)",
+      "item": "Item",
+      "item-add": "Add {item}",
+      "items-label": "The items of {field}",
       "properties-label": "The properties of {field}",
       "value-hint-object": "One JSON object, typed here or given whole by an attribute or a template.",
       "value-hint-array": "One JSON list, typed here or given whole by an attribute or a template.",

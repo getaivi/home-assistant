@@ -66,7 +66,7 @@ export function plainBody(row: AiviFieldRow, field: FieldMeta, idle: boolean): u
       // stored as nothing; any other offers None.
       const fallback = field.default;
       const picked = asString(b[field.key]) ?? fallback ?? "";
-      return html`<select
+      const select = (): unknown => html`<select
           aria-label=${label}
           ?disabled=${idle}
           @change=${(e: Event) => {
@@ -83,6 +83,9 @@ export function plainBody(row: AiviFieldRow, field: FieldMeta, idle: boolean): u
           (o) =>
             html`<option value=${o} ?selected=${picked === o}>${enumLabel(field.key, o)}</option>`,
         )}</select>`;
+      // A custom template's choice (an enum, a yes or no) may also come
+      // from an entity, an attribute or a template, as any of its inputs.
+      return field.input ? orSourced(select) : select();
     }
     case "segments":
       return html`<aivi-segments-editor class="seged" .editor=${editor} .field=${field}></aivi-segments-editor>`;

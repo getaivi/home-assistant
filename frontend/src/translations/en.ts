@@ -1197,7 +1197,11 @@ export const en = {
 
   "custom-input.mode-label": "How {field} is fed",
   "custom-input.mode-properties": "By property",
-  "custom-input.mode-entities": "From entities",
+  "custom-input.mode-items": "Item by item",
+  "custom-input.mode-entities": "One entity per item (reads attributes)",
+  "custom-input.item": "Item",
+  "custom-input.item-add": "Add {item}",
+  "custom-input.items-label": "The items of {field}",
   "custom-input.properties-label": "The properties of {field}",
   "custom-input.value-hint-object": "One JSON object, typed here or given whole by an attribute or a template.",
   "custom-input.value-hint-array": "One JSON list, typed here or given whole by an attribute or a template.",

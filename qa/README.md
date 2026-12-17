@@ -123,8 +123,12 @@ rerun `make qa` (or `make bundle`) and hard-reload the browser tab.
    `mock-aivi/mock_aivi/templates/`. Set one up like any other: each
    input is a field, with the template's description under it. The car
    helpers (*Car battery*, *Car charge limit*, *Car range*, *Car charger
-   power*, *Car charge state*, *Car locked*) feed Car Charging; for
-   **Model 3**, `cars` is a list, one item per car. A push is checked
+   power*, *Car charge state*, *Car locked*) feed Car Charging. On
+   **Model 3**, `cars` is set up item by item: **Car 1** is there to
+   fill in (type its name, pick *Car battery* and *Car charge state*
+   from each property's source menu), and **Add car** gives **Car 2**,
+   fed by the *Second car* helpers. **Parcels** starts with one entity
+   per item, each item reading its entity. A push is checked
    against the template's inputs, and one that doesn't fit is refused with
    `values_invalid`, naming the value. Press a button as above, with the
    control's own data:

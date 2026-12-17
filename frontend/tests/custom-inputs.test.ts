@@ -5,7 +5,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiviPanel } from "../src/aivi-panel";
-import { inputBound, inputMode, seedModes } from "../src/input-modes";
+import { removeItem } from "../src/custom-inputs";
+import { inputBound, inputMode, itemField, seedModes } from "../src/input-modes";
 import type { Bindings } from "../src/types/bindings";
 import type { HassLike } from "../src/types/hass";
 import type { FieldMeta } from "../src/types/meta";
@@ -112,7 +113,49 @@ const TEMPS: FieldMeta = {
   item: { kind: "number_literal", input: { type: "number", nullable: false } },
 } as FieldMeta;
 
-const TEMPLATE = { slug: "custom", fields: [TRIP, DEPARTURES, TEMPS] };
+/** Up to two cars, each set up item by item: a typed name, a battery
+ * level from its own sensor. */
+const CAR: FieldMeta = {
+  key: "cars.*",
+  label: "Car",
+  kind: "object",
+  input: { type: "object", nullable: false },
+  slots: WHOLE_SLOT,
+  modes: ["properties", "value"],
+  properties: [
+    {
+      key: "cars.*.name",
+      label: "Name",
+      required: true,
+      kind: "text",
+      hint: "What the person calls the car.",
+      input: { type: "string", nullable: false },
+      slots: TEXT_SLOT,
+    },
+    {
+      key: "cars.*.battery_level",
+      label: "Battery level",
+      required: true,
+      kind: "number_literal",
+      input: { type: "number", nullable: false },
+      slots: TEXT_SLOT,
+    },
+  ],
+} as FieldMeta;
+
+const CARS: FieldMeta = {
+  key: "cars",
+  label: "Cars",
+  required: true,
+  kind: "array",
+  input: { type: "array", nullable: false, max_items: 2 },
+  slots: WHOLE_SLOT,
+  modes: ["items", "entities", "value"],
+  element: CAR,
+  item: { kind: "object", input: { type: "object", nullable: false }, properties: [] },
+} as FieldMeta;
+
+const TEMPLATE = { slug: "custom", fields: [TRIP, DEPARTURES, TEMPS, CARS] };
 
 interface Calls {
   sent: Record<string, unknown>[];
@@ -172,6 +215,43 @@ describe("how an input is fed", () => {
     expect(empty).toEqual({});
   });
 
+  it("starts a short list with the items it needs, each by property", () => {
+    const b: Bindings = {};
+    seedModes([CARS], b);
+    expect(b).toEqual({ cars__mode: "items", cars__count: 1, "cars.0__mode": "properties" });
+    const car = itemField(CARS, 1);
+    expect(car?.key).toBe("cars.1");
+    expect(car?.label).toBe("Car 2");
+    // Only the first car is needed: the list is required.
+    expect(car?.required).toBe(false);
+    expect(itemField(CARS, 0)?.required).toBe(true);
+    expect(car?.properties?.map((p) => p.key)).toEqual(["cars.1.name", "cars.1.battery_level"]);
+  });
+
+  it("moves later items up when one is removed", () => {
+    const b: Bindings = {
+      cars__mode: "items",
+      cars__count: 3,
+      "cars.0.name": "A",
+      "cars.1.name": "B",
+      "cars.1.battery_level__entity": "sensor.b",
+      "cars.2__mode": "properties",
+      "cars.2.name": "C",
+      "cars.10": "untouched",
+      carsx: "other",
+    };
+    removeItem(b, "cars", 1, 3);
+    expect(b).toEqual({
+      cars__mode: "items",
+      cars__count: 2,
+      "cars.0.name": "A",
+      "cars.1__mode": "properties",
+      "cars.1.name": "C",
+      "cars.9": "untouched",
+      carsx: "other",
+    });
+  });
+
   it("reads a way it doesn't offer as one value", () => {
     expect(inputMode(TRIP, { trip__mode: "entities" })).toBe("value");
     expect(inputMode(TRIP, { trip__mode: "properties" })).toBe("properties");
@@ -188,6 +268,16 @@ describe("how an input is fed", () => {
       inputBound(DEPARTURES, { departures__mode: "entities", departures__entities: ["sensor.a"] }),
     ).toBe(true);
     expect(inputBound(TRIP, { trip: "{}" })).toBeNull();
+    const cars = { cars__mode: "items", cars__count: 1, "cars.0__mode": "properties" };
+    expect(inputBound(CARS, cars)).toBe(false);
+    expect(inputBound(CARS, { ...cars, "cars.0.name": "Model 3" })).toBe(false);
+    expect(
+      inputBound(CARS, {
+        ...cars,
+        "cars.0.name": "Model 3",
+        "cars.0.battery_level__entity": "sensor.car_battery",
+      }),
+    ).toBe(true);
   });
 });
 
@@ -307,6 +397,58 @@ describe("the editor", () => {
     await tick();
     setInput($(row, '.readrow[data-read=""] input'), "21.5");
     expect(b["temps__read"]).toEqual({ "": { source: "fixed", value: 21.5 } });
+  });
+
+  it("sets up a short list item by item", async () => {
+    const { panel, root } = await openTrip(tripHass());
+    const row = fieldRow(root, "cars");
+    const b = bindings(panel);
+    expect(sourceMenu(row).value).toBe("items");
+    const menu = [...(sourceMenu(row) as HTMLSelectElement).options].map((o) => o.text);
+    expect(menu.slice(0, 2)).toEqual(["Item by item", "One entity per item (reads attributes)"]);
+
+    // Car 1 is there to fill in, with each property's own description.
+    const first = fieldRow(row, "cars.0");
+    expect(text($(first, ".flabel"))).toBe("Car 1");
+    expect(text(fieldRow(first, "cars.0.name"))).toContain("What the person calls the car.");
+    setInput($(fieldRow(first, "cars.0.name"), "input[type=text]"), "Model 3");
+    expect(b["cars.0.name"]).toBe("Model 3");
+    // The list needs a car: the only one can't be removed.
+    expect(first.querySelector(".itemrm")).toBeNull();
+
+    // A second car, up to the limit.
+    $(row, ".additem").click();
+    await tick();
+    expect(b["cars__count"]).toBe(2);
+    expect(b["cars.1__mode"]).toBe("properties");
+    const second = fieldRow(row, "cars.1");
+    expect(text($(second, ".flabel"))).toBe("Car 2");
+    setInput($(fieldRow(second, "cars.1.name"), "input[type=text]"), "Ioniq");
+    expect(row.querySelector(".additem")).toBeNull();
+    expect(text($(row, ".count"))).toBe("2 of 2");
+
+    // Removing the first moves the second up.
+    $(fieldRow(row, "cars.0"), ".itemrm").click();
+    await tick();
+    expect(b["cars__count"]).toBe(1);
+    expect(b["cars.0.name"]).toBe("Ioniq");
+    expect(b["cars.1.name"]).toBeUndefined();
+    expect(text($(fieldRow(row, "cars.0"), ".flabel"))).toBe("Car 1");
+  });
+
+  it("keeps one entity per item on offer for a short list", async () => {
+    const { panel, root } = await openTrip(tripHass());
+    setSelect(sourceMenu(fieldRow(root, "cars")), "entities");
+    await tick();
+    const b = bindings(panel);
+    expect(b["cars__mode"]).toBe("entities");
+    expect(b["cars__count"]).toBeUndefined();
+    expect(fieldRow(root, "cars").querySelector("aivi-entity-combobox")).not.toBeNull();
+
+    setSelect(sourceMenu(fieldRow(root, "cars")), "items");
+    await tick();
+    expect(b["cars__count"]).toBe(1);
+    expect(fieldRow(root, "cars.0")).toBeTruthy();
   });
 
   it("says under each row what the preview leaves out", async () => {

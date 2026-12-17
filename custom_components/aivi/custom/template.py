@@ -247,8 +247,9 @@ def _item_meta(spec: InputSpec) -> dict[str, Any]:
 def describe_input(spec: InputSpec, address: str) -> dict[str, Any]:
     """An input (or a property, at its address) as the panel builds its
     row: its control, label, hint and schema, its slot, and how else it
-    can be fed (``modes``: by property, or from entities, then as one
-    value)."""
+    can be fed (``modes``: by property, or item by item or from entities,
+    then as one value). A list's ``element`` is the row of one of its
+    fixed items, at ``<address>.*``."""
     described: dict[str, Any] = {
         "key": address,
         "label": label_of(spec.name),
@@ -266,9 +267,47 @@ def describe_input(spec: InputSpec, address: str) -> dict[str, Any]:
             for prop in nested.properties_of(spec)
         ]
     elif spec.listable and spec.items is not None:
-        described["modes"] = [nested.ENTITIES, "value"]
+        # A short list is a few things set up one by one (two cars); a
+        # longer one follows whatever entities there are (parcels).
+        described["modes"] = (
+            [nested.ITEMS, nested.ENTITIES, "value"]
+            if fixed_items_first(spec)
+            else [nested.ENTITIES, nested.ITEMS, "value"]
+        )
         described["item"] = _item_meta(spec.items)
+        described["element"] = {
+            **describe_input(spec.items, nested.child(address, ITEM_PLACEHOLDER)),
+            "label": singular(label_of(spec.name)),
+        }
     return described
+
+
+#: The index in ``element``'s addresses the panel puts each item's in
+#: place of (``cars.*.name`` for ``cars.0.name``).
+ITEM_PLACEHOLDER: Final = "*"
+
+#: The most items a list may hold to be set up item by item first.
+FIXED_ITEMS_MAX: Final = 4
+
+
+def fixed_items_first(spec: InputSpec) -> bool:
+    """Whether a list's form starts with fixed items, each set up on its
+    own, rather than one item per entity: a list of at most
+    ``FIXED_ITEMS_MAX`` items."""
+    return spec.max_items is not None and 0 < spec.max_items <= FIXED_ITEMS_MAX
+
+
+def singular(label: str) -> str:
+    """A list's label for one of its items, simply: "Cars" reads "Car",
+    "Batteries" "Battery", "Boxes" "Box"; "Item" when it can't tell."""
+    lower = label.lower()
+    if lower.endswith("ies") and len(label) > 4:
+        return label[:-3] + "y"
+    if lower.endswith(("ses", "xes", "zes", "ches", "shes")):
+        return label[:-2]
+    if lower.endswith("s") and not lower.endswith("ss") and len(label) > 2:
+        return label[:-1]
+    return "Item"
 
 
 def input_meta(spec: InputSpec) -> dict[str, Any]:
@@ -281,6 +320,7 @@ def input_meta(spec: InputSpec) -> dict[str, Any]:
         ("maximum", spec.maximum),
         ("min_length", spec.min_length),
         ("max_length", spec.max_length),
+        ("min_items", spec.min_items),
         ("max_items", spec.max_items),
     ):
         if value is not None:

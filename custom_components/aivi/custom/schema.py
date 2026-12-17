@@ -55,6 +55,7 @@ class InputSpec:
     maximum: float | None = None
     min_length: int | None = None
     max_length: int | None = None
+    min_items: int | None = None
     max_items: int | None = None
     format: str | None = None
     renamed_from: tuple[str, ...] = ()
@@ -166,6 +167,7 @@ def parse_spec(
         maximum=_number(schema.get("maximum")),
         min_length=_count(schema.get("minLength")),
         max_length=_count(schema.get("maxLength")),
+        min_items=_count(schema.get("minItems")),
         max_items=_count(schema.get("maxItems")),
         format=fmt if isinstance(fmt, str) else None,
         # One former name, or a list of them.

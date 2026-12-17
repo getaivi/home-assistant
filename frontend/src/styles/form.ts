@@ -127,10 +127,12 @@ export const formStyles = css`
     padding: var(--aivi-sp1) 0 var(--aivi-sp1) var(--aivi-sp3);
     display: flex; flex-direction: column; align-items: stretch; gap: var(--aivi-sp2); }
 
-  /* A custom template's object by property: its rows on the fold's rail,
-     a full field row each. A list from entities: the entities, then what
+  /* A custom template's object by property, or a list item by item: its
+     rows on the fold's rail, a full field row each. A list from entities: the entities, then what
      each item reads, one option row per property. */
   .subfields { margin-top: var(--aivi-sp1); gap: var(--aivi-sp3); }
+  /* A list item by item: each item's remove at its label's far end. */
+  .flab .itemrm { margin-left: auto; padding: var(--aivi-sp1) 6px; }
   .reads { margin-top: var(--aivi-sp2); }
   .readrow > .k { gap: 6px; }
   .readctl { display: flex; flex-wrap: wrap; gap: var(--aivi-sp1) var(--aivi-sp2); }
