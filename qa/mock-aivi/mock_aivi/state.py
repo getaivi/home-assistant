@@ -24,11 +24,15 @@ WIDGETS = [
     {"slug": "energy", "name": "Energy", "template": "energy"},
     {"slug": "car", "name": "Car", "template": "showcase"},
     {"slug": "fountain", "name": "Fountain", "template": "remote"},
+    # Custom templates (pinned.py): Discover's Car Charging and Parcels.
+    {"slug": "ev", "name": "Model 3", "template": "custom"},
+    {"slug": "parcels", "name": "Parcels", "template": "custom"},
 ]
 ACTIVITIES = [
     {"slug": "washer", "name": "Washer", "template": "progress"},
     {"slug": "grill", "name": "Grill", "template": "monitor"},
     {"slug": "vacuum", "name": "Robot vacuum", "template": "remote"},
+    {"slug": "ev-charge", "name": "Car charging", "template": "custom"},
 ]
 
 LOCK = threading.Lock()
@@ -44,6 +48,9 @@ STATE: dict[str, Any] = {}
 ONGOING: dict[str, str] = {}
 # Widget slug -> its stale_after, as last sent.
 STALE_AFTER: dict[str, int | None] = {}
+# (collection, slug) of a custom template -> what POST /admin/templates
+# set: "refuse" (a refusal code), "draft" and "revision" (pinned.py).
+TEMPLATES: dict[tuple[str, str], dict[str, Any]] = {}
 
 
 def reset() -> None:
@@ -53,6 +60,7 @@ def reset() -> None:
         REFUSALS.clear()
         ONGOING.clear()
         STALE_AFTER.clear()
+        TEMPLATES.clear()
         STATE.update(
             active=True,
             expired_at=None,

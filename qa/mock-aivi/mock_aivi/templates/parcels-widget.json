@@ -1,0 +1,176 @@
+{
+ "inputs": {
+  "type": "object",
+  "properties": {
+   "parcels": {
+    "type": "array",
+    "maxItems": 8,
+    "description": "The parcels on their way and those delivered in the last 12 hours, in any order (the widget sorts them). At most 8: a sender with more sends the 8 most actionable.",
+    "items": {
+     "type": "object",
+     "properties": {
+      "tracking_number": {
+       "type": "string",
+       "maxLength": 40,
+       "description": "The carrier's tracking number. Shown, shortened in the middle, when there is no label."
+      },
+      "label": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "What the person calls it: the shop or what's inside (Running shoes, Zalando). The 17TRACK tag or AfterShip title.",
+       "maxLength": 48
+      },
+      "carrier": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "The carrier's name as people know it: DHL, PostNord, UPS.",
+       "maxLength": 32
+      },
+      "status": {
+       "type": "string",
+       "enum": [
+        "pending",
+        "in_transit",
+        "customs",
+        "out_for_delivery",
+        "ready_for_pickup",
+        "failed_attempt",
+        "exception",
+        "delivered"
+       ],
+       "description": "pending: the shop made a label, nothing scanned yet. in_transit: moving. customs: held in customs. out_for_delivery: on the van today. ready_for_pickup: waiting at a pickup point or locker. failed_attempt: the carrier came and couldn't deliver. exception: a problem (lost, damaged, returned). delivered."
+      },
+      "detail": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "The carrier's latest event, in its own words: Held by customs, duty owed.",
+       "maxLength": 80
+      },
+      "status_at": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "When the parcel reached this status: the time of its latest event. A delivered parcel shows it as its delivery time.",
+       "format": "date-time"
+      },
+      "expected_date": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "The expected delivery day as YYYY-MM-DD, in the recipient's own calendar (no time, no zone). For a failed attempt, the day of the next try.",
+       "maxLength": 10
+      },
+      "window_start": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Start of the delivery window the carrier gives for the last day, if any.",
+       "format": "date-time"
+      },
+      "window_end": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "End of the delivery window, if any.",
+       "format": "date-time"
+      },
+      "left_at": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Where a delivered parcel was left or who took it, if the carrier says: Front door, Mailbox, Neighbour.",
+       "maxLength": 60
+      },
+      "pickup_point": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "Where to collect it when it is ready for pickup: Packstation 112, ICA Liljeholmen.",
+       "maxLength": 60
+      },
+      "tracking_url": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "description": "The carrier's tracking page. A tap on the Live Activity or a small widget opens it (Aivi asks first).",
+       "format": "uri"
+      }
+     },
+     "required": [
+      "tracking_number",
+      "status"
+     ],
+     "description": "One parcel: the object the Parcels Live Activity takes, without its stops_away."
+    }
+   }
+  },
+  "required": [
+   "parcels"
+  ]
+ },
+ "actions": {},
+ "default_scenario": "Out for delivery",
+ "scenarios": {
+  "Out for delivery": {
+   "values": {
+    "parcels": [
+     {
+      "tracking_number": "JJD000390007723141542",
+      "label": "Running shoes",
+      "carrier": "DHL",
+      "status": "out_for_delivery",
+      "detail": "The shipment has been loaded onto the delivery vehicle",
+      "status_at": "2026-12-14T06:42:00Z",
+      "expected_date": "2026-12-14",
+      "window_start": "2026-12-14T12:00:00Z",
+      "window_end": "2026-12-14T15:00:00Z",
+      "left_at": null,
+      "pickup_point": null,
+      "tracking_url": null
+     },
+     {
+      "tracking_number": "00373500501203366014",
+      "label": "Coffee grinder",
+      "carrier": "PostNord",
+      "status": "in_transit",
+      "detail": "The shipment has arrived at the terminal in Rosersberg",
+      "status_at": "2026-12-13T21:10:00Z",
+      "expected_date": "2026-12-15",
+      "window_start": null,
+      "window_end": null,
+      "left_at": null,
+      "pickup_point": null,
+      "tracking_url": null
+     },
+     {
+      "tracking_number": "BB4428871035SE",
+      "label": "Winter gloves",
+      "carrier": "Budbee",
+      "status": "in_transit",
+      "detail": "Parcel received at the Budbee warehouse",
+      "status_at": "2026-12-14T05:02:00Z",
+      "expected_date": "2026-12-17",
+      "window_start": null,
+      "window_end": null,
+      "left_at": null,
+      "pickup_point": null,
+      "tracking_url": null
+     }
+    ]
+   }
+  }
+ }
+}

@@ -4,7 +4,8 @@ One module per concern: ``app`` (routing), ``schema`` (the OpenAPI
 document and its errors as FastAPI reports them), ``responses``,
 ``state`` (the account and what the mock remembers), ``stored`` (the
 stored form the 4 KiB limit measures), ``listings``, ``pushes``,
-``events`` and ``admin`` (the mock-only routes).
+``events``, ``pinned`` (custom templates, outside the schema) and
+``admin`` (the mock-only routes).
 """
 
 from __future__ import annotations

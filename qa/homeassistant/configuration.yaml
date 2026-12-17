@@ -71,6 +71,50 @@ input_number:
     initial: -1400
     unit_of_measurement: W
 
+  # The car, for the custom Car Charging widget and Live Activity.
+  car_battery:
+    name: Car battery
+    min: 0
+    max: 100
+    step: 1
+    initial: 64
+    unit_of_measurement: "%"
+    icon: mdi:car-electric
+  car_charge_limit:
+    name: Car charge limit
+    min: 50
+    max: 100
+    step: 5
+    initial: 80
+    unit_of_measurement: "%"
+  car_range:
+    name: Car range
+    min: 0
+    max: 600
+    step: 1
+    initial: 312
+    mode: box
+    unit_of_measurement: km
+  car_charger_power:
+    name: Car charger power
+    min: 0
+    max: 250
+    step: 0.1
+    initial: 11
+    mode: box
+    unit_of_measurement: kW
+
+input_select:
+  car_charge_state:
+    name: Car charge state
+    options:
+      - unplugged
+      - plugged
+      - charging
+      - complete
+      - error
+    initial: charging
+
 input_text:
   washer_state:
     name: Washer state
@@ -86,6 +130,9 @@ input_boolean:
   fountain:
     name: Garden fountain
     icon: mdi:fountain
+  car_locked:
+    name: Car locked
+    icon: mdi:car-key
 
 scene:
   - name: Movie night

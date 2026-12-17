@@ -24,7 +24,9 @@ from custom_components.aivi.api import (
     STREAM_OPEN,
     AiohttpAiviClient,
     AiviAuthError,
+    AiviNotCustomError,
     AiviNotFoundError,
+    AiviRemovedError,
     AiviSubscriptionError,
     AiviValidationError,
     StreamCursor,
@@ -370,6 +372,7 @@ async def test_the_client_speaks_the_mocks_contract(base_url, mock) -> None:
             "washer",
             "grill",
             "vacuum",
+            "ev-charge",
         ]
 
         resolver = _Resolver(
@@ -500,3 +503,59 @@ def test_an_activity_press_is_held_to_the_documented_activity_event(
         response = client.post("/command", json={**press, **broken})
         assert response.status_code == 422, response.get_data(as_text=True)
         assert "would break the schema" in response.get_json()["detail"]
+
+
+async def test_custom_templates_speak_the_integrations_contract(
+    base_url, mock, client
+) -> None:
+    """The custom widgets and activity (contract/custom-templates.md): the
+    version they pin, refusals set through /admin/templates, and pushes of
+    values checked against the template's inputs."""
+    async with aiohttp.ClientSession() as session:
+        aivi = AiohttpAiviClient(session, base_url, "dev")
+        ev = await aivi.get_pinned_template("widget", "ev")
+        assert (ev.name, ev.number, ev.released) == ("Car Charging", "1.0", True)
+        assert "cars" in ev.document["inputs"]["properties"]
+        assert ev.document["actions"]["lock"]["kind"] == "button"
+        charge = await aivi.get_pinned_template("activity", "ev-charge")
+        assert "charge_state" in charge.document["inputs"]["properties"]
+        with pytest.raises(AiviNotCustomError):
+            await aivi.get_pinned_template("widget", "laundry")
+        with pytest.raises(AiviNotFoundError):
+            await aivi.get_pinned_template("widget", "nope")
+
+        # A draft edited in place: no number, the same version, a new hash.
+        client.post(
+            "/admin/templates", json={"widget": "ev", "draft": True, "revision": 1}
+        )
+        draft = await aivi.get_pinned_template("widget", "ev")
+        assert (draft.number, draft.released) == (None, False)
+        assert (draft.version_id, draft.hash != ev.hash) == (ev.version_id, True)
+        client.post(
+            "/admin/templates", json={"widget": "ev", "refuse": "template_removed"}
+        )
+        with pytest.raises(AiviRemovedError):
+            await aivi.get_pinned_template("widget", "ev")
+
+        values = mock.pinned.document("parcels-widget")["scenarios"]
+        sample = next(iter(values.values()))["values"]
+        await aivi.push_widget("parcels", {**sample, "tap_url": "https://example.com"})
+        assert mock.PUSHES[0]["slug"] == "parcels"
+        state = {**sample, "parcels": [{"status": "lost"}]}
+        with pytest.raises(AiviValidationError) as refused:
+            await aivi.push_widget("parcels", state)
+        assert refused.value.code == "values_invalid"
+        assert "/parcels/0" in str(refused.value)
+
+        activity = next(
+            iter(mock.pinned.document("car-charging-activity")["scenarios"].values())
+        )["values"]
+        await aivi.push_activity("ev-charge", "ONGOING", activity)
+        assert "ev-charge" in mock.ONGOING
+
+    # A press on a custom template carries the control's data.
+    press = client.post(
+        "/command", json={"widget": "ev", "action": "lock", "data": "1"}
+    )
+    assert press.status_code == 202
+    assert mock.LOG[-1][1]["data"] == {"action": "lock", "data": "1", "kind": "button"}

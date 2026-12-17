@@ -1,0 +1,282 @@
+{
+ "inputs": {
+  "type": "object",
+  "properties": {
+   "cars": {
+    "type": "array",
+    "maxItems": 2,
+    "description": "One or two cars, in the order the widget shows them.",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 40,
+       "description": "The car's id in the sender, sent back with a widget's Lock press: TeslaMate's car id, the VIN or a short slug. Null sends the name."
+      },
+      "name": {
+       "type": "string",
+       "maxLength": 40,
+       "description": "What the person calls the car: Model 3, Familienkutsche."
+      },
+      "picture": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "format": "uri",
+       "description": "An https picture of the car, side or three-quarter view on a transparent or plain background: the maker's render of this car, or a photo. Drawn as the hero on the Home Screen and leading on the Live Activity. Null draws a car of the template's own."
+      },
+      "battery_level": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100,
+       "x-unit": "%",
+       "description": "State of charge, 0 to 100."
+      },
+      "charge_limit": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "maximum": 100,
+       "x-unit": "%",
+       "description": "The charge limit set in the car or the charger, 0 to 100: where this charge stops, its target. Drawn as a mark on the widget's bar and as \"→ 90 %\" by the reading while it charges."
+      },
+      "daily_limit": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "maximum": 100,
+       "x-unit": "%",
+       "description": "The everyday charge level, 0 to 100: what the person charges to on a normal day (the Daily end of Tesla's charge-limit slider; past it is Trip). Sets the bar's two fixed parts: solid up to this level, hatched past it, so a charge for a long drive shows as going past the everyday. Send the person's setting; it stays put while charge_limit moves. Null is 80; 100 draws one plain bar."
+      },
+      "range": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "description": "Estimated range, in range_unit."
+      },
+      "range_unit": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "enum": [
+        "km",
+        "mi"
+       ],
+       "description": "The unit of range and range_added: km or mi. Null is km."
+      },
+      "charge_state": {
+       "type": "string",
+       "enum": [
+        "unplugged",
+        "plugged",
+        "charging",
+        "complete",
+        "error"
+       ],
+       "description": "unplugged; plugged (plugged in, not charging: waiting, scheduled or stopped); charging; complete (reached the limit, still plugged in); error (charging failed: say why in message)."
+      },
+      "charger_power": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "x-unit": "kW",
+       "description": "Charging power in kW, while charging."
+      },
+      "energy_added": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "x-unit": "kWh",
+       "description": "Energy added in this charging session, in kWh."
+      },
+      "range_added": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0,
+       "description": "Range added in this session, in range_unit: drawn only when energy_added is null."
+      },
+      "full_at": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "format": "date-time",
+       "description": "When the battery will reach the charge limit, while charging."
+      },
+      "ended_at": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "format": "date-time",
+       "description": "When this charging session reached the limit or stopped (complete, or plugged after charging)."
+      },
+      "locked": {
+       "type": [
+        "boolean",
+        "null"
+       ],
+       "description": "Whether the car is locked. Null when the sender does not know."
+      },
+      "location": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 40,
+       "description": "Where the car is, in the person's words: a zone or geofence name (Home, Work, Ionity Jönköping). Null when unknown or driving."
+      },
+      "climate_on": {
+       "type": [
+        "boolean",
+        "null"
+       ],
+       "description": "Whether the climate (preconditioning) is running."
+      },
+      "inside_temp": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "description": "Cabin temperature now, in temp_unit."
+      },
+      "climate_target": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "description": "The temperature the climate is set to, in temp_unit."
+      },
+      "temp_unit": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "enum": [
+        "C",
+        "F"
+       ],
+       "description": "The unit of inside_temp and climate_target: C or F. Null is C."
+      },
+      "message": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "maxLength": 60,
+       "description": "The car's or charger's problem in the person's language: Cable not locked. Shown with an error, or why the climate stopped."
+      },
+      "can_lock": {
+       "type": [
+        "boolean",
+        "null"
+       ],
+       "description": "True when the sender acts on Lock: the Lock tile on the widget (filled while the car shows unlocked), and on the Live Activity while it shows unlocked. Null is false."
+      },
+      "can_climate_on": {
+       "type": [
+        "boolean",
+        "null"
+       ],
+       "description": "True when the sender acts on Climate on: the tile on the widget, and on the Live Activity while the climate is off. Null is false."
+      },
+      "can_open_trunk": {
+       "type": [
+        "boolean",
+        "null"
+       ],
+       "description": "True when the sender acts on Open trunk (widget tile). Null is false."
+      },
+      "can_flash_lights": {
+       "type": [
+        "boolean",
+        "null"
+       ],
+       "description": "True when the sender acts on Flash lights (widget tile). Null is false."
+      }
+     },
+     "required": [
+      "name",
+      "battery_level",
+      "charge_state"
+     ]
+    }
+   }
+  },
+  "required": [
+   "cars"
+  ]
+ },
+ "actions": {
+  "lock": {
+   "kind": "button",
+   "note": "Lock the car. A tile while can_lock is true, filled while the car shows unlocked. data is the car's id (or its name when id is null). The sender locks it and pushes the widget again."
+  },
+  "climate_on": {
+   "kind": "button",
+   "note": "Turn the climate on (precondition the cabin). A tile while can_climate_on is true, tinted while the climate runs. data is the car's id or name."
+  },
+  "open_trunk": {
+   "kind": "button",
+   "note": "Open the trunk. A tile while can_open_trunk is true. data is the car's id or name."
+  },
+  "flash_lights": {
+   "kind": "button",
+   "note": "Flash the lights, to find the car. A tile while can_flash_lights is true. data is the car's id or name."
+  }
+ },
+ "default_scenario": "Charging at home",
+ "scenarios": {
+  "Charging at home": {
+   "values": {
+    "cars": [
+     {
+      "id": "1",
+      "name": "Model 3",
+      "picture": "sample:car-blue.png",
+      "battery_level": 64,
+      "charge_limit": 80,
+      "daily_limit": null,
+      "range": 312,
+      "range_unit": "km",
+      "charge_state": "charging",
+      "charger_power": 11,
+      "energy_added": 18.4,
+      "range_added": null,
+      "full_at": "2026-12-14T18:55:00Z",
+      "ended_at": null,
+      "locked": true,
+      "location": "Home",
+      "climate_on": false,
+      "inside_temp": 9.5,
+      "climate_target": 21,
+      "temp_unit": "C",
+      "message": null,
+      "can_lock": true,
+      "can_climate_on": true,
+      "can_open_trunk": true,
+      "can_flash_lights": false
+     }
+    ]
+   }
+  }
+ }
+}

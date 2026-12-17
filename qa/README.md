@@ -111,6 +111,33 @@ rerun `make qa` (or `make bundle`) and hard-reload the browser tab.
    The status page has a button for every action of the switchboards and
    remotes pushed so far.
 
+5. **Feed a custom template.** The mock lists two widgets (**Model 3**,
+   **Parcels**) and a Live Activity (**Car charging**) made from custom
+   templates: Discover's Car Charging and Parcels, cut down in
+   `mock-aivi/mock_aivi/templates/`. Set one up like any other: each
+   input is a field, with the template's description under it. The car
+   helpers (*Car battery*, *Car charge limit*, *Car range*, *Car charger
+   power*, *Car charge state*, *Car locked*) feed Car Charging; for
+   **Model 3**, `cars` is a list, one item per car. A push is checked
+   against the template's inputs, and one that doesn't fit is refused with
+   `values_invalid`, naming the value. Press a button as above, with the
+   control's own data:
+
+   ```bash
+   curl -s -X POST localhost:8099/command -d '{"widget": "ev", "action": "lock", "data": "1"}'
+   ```
+
+   To see the panel follow a version or meet a refusal, change what the
+   template route answers (`revision` edits a draft in place, a new hash;
+   `refuse` is `template_removed`, `version_unavailable`,
+   `rendering_disabled` or `not_custom_template`):
+
+   ```bash
+   curl -s -X POST localhost:8099/admin/templates -d '{"widget": "ev", "draft": true, "revision": 1}'
+   curl -s -X POST localhost:8099/admin/templates -d '{"widget": "ev", "refuse": "template_removed"}'
+   curl -s -X POST localhost:8099/admin/templates -d '{"widget": "ev"}'   # back to normal
+   ```
+
 The demo helpers live in `homeassistant/configuration.yaml`. The mock's widget
 list is in `mock-aivi/mock_aivi/state.py`; its slugs and templates line up
 with the helpers. The panel is the only place to bind; the integration card on
