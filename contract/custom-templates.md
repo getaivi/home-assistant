@@ -22,6 +22,7 @@ someone else's template):
 {
   "template_id": "0193...",
   "version_id": "0193...",
+  "name": "Car Charging",
   "number": "1.0",
   "released": true,
   "hash": "<sha256 of the canonical document>",
@@ -30,14 +31,17 @@ someone else's template):
 ```
 
 `number` is null for a draft (`released: false`). A draft can change under
-the same `version_id`; `hash` says it did. The response has no template
-name: the panel names a version by its number when Aivi doesn't say one
-(an optional `name` is read when present). The document may come as JSON
-text too.
+the same `version_id`; `hash` says it did. `name` is the template's name;
+the panel names a version by its number when it is missing. The document
+may come as JSON text too.
 
 The integration reads only `inputs` (a JSON Schema subset) and `actions`
 (`{id: {"kind": "button" | "toggle"}}`) from the document; everything else
-in it (`assets`, `image.interpolation`, ...) is left alone.
+in it (`assets`, `image.interpolation`, ...) is left alone. From `inputs`
+it builds the form: an object property by property, and every array item
+by item (up to `maxItems`, at least `minItems`), nested as deep as the
+schema goes; any input can instead take its whole value as JSON, from an
+attribute or from a template.
 
 Refusals, and what the integration does with them:
 

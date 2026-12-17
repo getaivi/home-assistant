@@ -141,7 +141,7 @@ export class AiviEditor extends LitElement {
       );
       editorState.custom = { record: res.custom, template: res.template, offline: !!res.offline };
       // Objects and lists that hold nothing yet start fed by property or
-      // from entities: where a form starts, not a change made here.
+      // item by item: where a form starts, not a change made here.
       seedModes(res.template.fields, editorState.bindings);
     } catch (err) {
       editorState.custom = null;

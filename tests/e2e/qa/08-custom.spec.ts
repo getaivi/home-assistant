@@ -1,12 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
-import { addRow, pickEntity } from "../panel";
+import { pickEntity } from "../panel";
 import { expect, test } from "./fixtures";
 
 /** The content of a custom template's push, as far as these journeys
  * read it. */
 interface Values {
   cars?: { name?: string; battery_level?: number; charge_state?: string; range?: number }[];
-  parcels?: { tracking_number?: string; status?: string }[];
+  parcels?: { tracking_number?: string; status?: string; label?: string }[];
+  stops?: {
+    name: string;
+    departures: { line: string; direction: string; planned_at: string }[];
+  }[];
 }
 
 function values(push: { content?: unknown }): Values {
@@ -74,7 +78,7 @@ test.describe("custom templates", () => {
       "input_select.car_charge_state",
     );
 
-    await cars.locator(".additem").click();
+    await cars.locator(":scope > .fmain > .rowfoot .additem").click();
     await expect(page.locator('.field[data-key="cars.1"] .flabel').first()).toHaveText("Car 2");
     await car(1, "name").locator("input[type=text]").first().fill("Ioniq 5");
     await fromEntity(
@@ -106,20 +110,44 @@ test.describe("custom templates", () => {
       ]);
   });
 
-  // A list that follows whatever entities there are: one entity per
-  // parcel, each item reading its entity.
-  test("Parcels is built with one entity per item", async ({ mock, page, panel }) => {
+  // Every list is item by item: Parcel 1 and Parcel 2, each from its own
+  // helpers.
+  test("Parcels is set up parcel by parcel", async ({ mock, page, panel }) => {
     const card = page.locator(".wcard", { hasText: "Parcels" });
     await panel.open(card);
     await panel.edit(card);
     const parcels = page.locator('.field[data-key="parcels"]');
-    await expect(parcels.locator(":scope > .fsrc select")).toHaveValue("entities");
+    await expect(parcels.locator(":scope > .fsrc select")).toHaveValue("items");
+    const parcel = (i: number, name: string): Locator =>
+      page.locator(`.field[data-key="parcels.${i}.${name}"]`);
 
-    await addRow(page, "input_boolean.car_locked", '.field[data-key="parcels"]');
-    await parcels.locator('.readrow[data-read="tracking_number"] select').selectOption("entity_id");
-    const status = parcels.locator('.readrow[data-read="status"]');
-    await status.locator("select").first().selectOption("fixed");
-    await status.locator("select").nth(1).selectOption("in_transit");
+    await expect(page.locator('.field[data-key="parcels.0"] .flabel').first()).toHaveText(
+      "Parcel 1",
+    );
+    await fromEntity(
+      page,
+      parcel(0, "tracking_number"),
+      "parcel tracking",
+      "input_text.parcel_tracking",
+    );
+    await fromEntity(page, parcel(0, "status"), "parcel status", "input_select.parcel_status");
+    await parcels.locator(":scope > .fmain > .rowfoot .additem").click();
+    await expect(page.locator('.field[data-key="parcels.1"] .flabel').first()).toHaveText(
+      "Parcel 2",
+    );
+    await fromEntity(
+      page,
+      parcel(1, "tracking_number"),
+      "second parcel tracking",
+      "input_text.parcel2_tracking",
+    );
+    await fromEntity(
+      page,
+      parcel(1, "status"),
+      "second parcel status",
+      "input_select.parcel2_status",
+    );
+    await parcel(1, "label").locator("input[type=text]").first().fill("Running shoes");
 
     await panel.saveAndLeave();
     await expect
@@ -128,8 +156,65 @@ test.describe("custom templates", () => {
           const push = await mock.findPush((p) => p.slug === "parcels");
           return push ? values(push).parcels : undefined;
         },
-        { message: "the mock receives the parcel", timeout: 30_000 },
+        { message: "the mock receives both parcels", timeout: 30_000 },
       )
-      .toEqual([{ tracking_number: "input_boolean.car_locked", status: "in_transit" }]);
+      .toEqual([
+        { tracking_number: "JD014600006281234567", status: "out_for_delivery" },
+        { tracking_number: "1Z999AA10123456784", status: "in_transit", label: "Running shoes" },
+      ]);
+  });
+
+  // A list in a list's item: Stop 1 has departures of its own, added
+  // inside it, and the push carries them at their depth.
+  test("Commute sets up a stop's departures inside it", async ({ mock, page, panel }) => {
+    const card = page.locator(".wcard", { hasText: "Commute" });
+    await panel.open(card);
+    await panel.edit(card);
+    const field = (key: string): Locator => page.locator(`.field[data-key="${key}"]`);
+    await expect(field("stops.0").locator(".flabel").first()).toHaveText("Stop 1");
+    await expect(field("stops.0.departures.0").locator(".flabel").first()).toHaveText(
+      "Departure 1",
+    );
+
+    await field("stops.0.name").locator("input[type=text]").first().fill("Odenplan");
+    const first = "stops.0.departures.0";
+    await field(`${first}.line`).locator("input[type=text]").first().fill("4");
+    await field(`${first}.direction`).locator("input[type=text]").first().fill("Radiohuset");
+    await fromEntity(page, field(`${first}.planned_at`), "next bus", "sensor.next_bus");
+    // A second departure, added inside the stop.
+    await field("stops.0.departures").locator(":scope > .fmain > .rowfoot .additem").click();
+    const second = "stops.0.departures.1";
+    await expect(field(second).locator(".flabel").first()).toHaveText("Departure 2");
+    await field(`${second}.line`).locator("input[type=text]").first().fill("40");
+    await field(`${second}.direction`).locator("input[type=text]").first().fill("Uppsala C");
+    await field(`${second}.planned_at`)
+      .locator("input[type=text]")
+      .first()
+      .fill("2026-12-17T09:00:00+01:00");
+
+    await panel.saveAndLeave();
+    await expect
+      .poll(
+        async () => {
+          const push = await mock.findPush((p) => p.slug === "commute");
+          const stops = push ? (push.content as Values).stops : undefined;
+          return stops?.map((stop) => ({
+            name: stop.name,
+            lines: stop.departures.map((d) => [d.line, d.direction]),
+            timed: stop.departures.every((d) => !Number.isNaN(Date.parse(d.planned_at))),
+          }));
+        },
+        { message: "the mock receives the stop with both departures", timeout: 30_000 },
+      )
+      .toEqual([
+        {
+          name: "Odenplan",
+          lines: [
+            ["4", "Radiohuset"],
+            ["40", "Uppsala C"],
+          ],
+          timed: true,
+        },
+      ]);
   });
 });

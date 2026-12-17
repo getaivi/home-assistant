@@ -81,15 +81,12 @@ export interface FieldMeta {
   label?: string;
   /** Custom templates, objects and arrays: how else the input can be fed
    * than as one value (`<key>__mode`): "properties" (an object, each
-   * property a row of its own), "items" (an array of a few items, each
-   * set up on its own) or "entities" (an array, one item per entity),
-   * then "value". */
+   * property a row of its own) or "items" (an array, each item set up
+   * on its own), then "value". */
   modes?: InputMode[];
   /** Custom templates, an object fed by its properties: each property's
    * row, keyed by its address (`trip.from`). */
   properties?: FieldMeta[];
-  /** Custom templates, an array built from entities: its items. */
-  item?: ItemMeta;
   /** Custom templates, an array of fixed items: the row of one item, at
    * `<key>.*` (each item's row puts its index in place of `*`), labelled
    * with the singular of the list's label ("Car"). */
@@ -97,28 +94,7 @@ export interface FieldMeta {
 }
 
 /** How a custom template's object or array input is fed. */
-export type InputMode = "properties" | "items" | "entities" | "value";
-
-/** One property of an array's object items, as an entity is read into
- * it. */
-export interface ItemPropertyMeta {
-  name: string;
-  label: string;
-  required: boolean;
-  kind: string;
-  options?: string[];
-  hint?: string;
-  input: InputSchemaMeta;
-}
-
-/** An array's items: one value each (`kind`), or objects
- * (`properties`). */
-export interface ItemMeta {
-  kind: string;
-  options?: string[];
-  input: InputSchemaMeta;
-  properties?: ItemPropertyMeta[];
-}
+export type InputMode = "properties" | "items" | "value";
 
 /** A custom template input's schema, as the form shows it. */
 export interface InputSchemaMeta {

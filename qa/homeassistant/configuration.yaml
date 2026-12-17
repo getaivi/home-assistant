@@ -140,11 +140,43 @@ input_select:
       - complete
       - error
     initial: plugged
+  # Two parcels, for Parcel 1 and Parcel 2 of the Parcels widget.
+  parcel_status:
+    name: Parcel status
+    options: &parcel_statuses
+      - pending
+      - in_transit
+      - customs
+      - out_for_delivery
+      - ready_for_pickup
+      - failed_attempt
+      - exception
+      - delivered
+    initial: out_for_delivery
+  parcel2_status:
+    name: Second parcel status
+    options: *parcel_statuses
+    initial: in_transit
+  # A dose, for the Medication widget (Pills).
+  dose_state:
+    name: Dose state
+    options:
+      - pending
+      - snoozed
+      - taken
+      - skipped
+    initial: pending
 
 input_text:
   washer_state:
     name: Washer state
     initial: Washing
+  parcel_tracking:
+    name: Parcel tracking number
+    initial: JD014600006281234567
+  parcel2_tracking:
+    name: Second parcel tracking number
+    initial: 1Z999AA10123456784
 
 input_boolean:
   front_door:
@@ -170,6 +202,12 @@ scene:
 # offers them for the "batteries" widget.
 template:
   - sensor:
+      # The next bus, for the Departures widget (Commute): always 12
+      # minutes out.
+      - name: Next bus
+        unique_id: qa_next_bus
+        state: "{{ (now() + timedelta(minutes=12)).replace(second=0, microsecond=0).isoformat() }}"
+        device_class: timestamp
       - name: Robot vacuum battery level
         unique_id: qa_vacuum_battery
         state: "{{ states('input_number.vacuum_battery') | int }}"

@@ -1,6 +1,5 @@
 // A custom template's object and array inputs in the editor: an object
-// fed property by property, a list built from entities with what each
-// item reads, one value as the escape hatch, and what the preview says
+// fed property by property, a list item by item, one value as the escape hatch, and what the preview says
 // it leaves out.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +11,6 @@ import type { HassLike } from "../src/types/hass";
 import type { FieldMeta } from "../src/types/meta";
 import {
   $,
-  $$,
   fieldRow,
   makeHass,
   mountPanel,
@@ -73,44 +71,21 @@ const TRIP: FieldMeta = {
   ],
 } as FieldMeta;
 
-const DEPARTURES: FieldMeta = {
-  key: "departures",
-  label: "Departures",
-  kind: "array",
-  input: { type: "array", nullable: false, max_items: 2 },
-  slots: WHOLE_SLOT,
-  modes: ["entities", "value"],
-  item: {
-    kind: "object",
-    input: { type: "object", nullable: false },
-    properties: [
-      {
-        name: "line",
-        label: "Line",
-        required: true,
-        kind: "text",
-        input: { type: "string", nullable: false },
-      },
-      {
-        name: "kind",
-        label: "Kind",
-        required: false,
-        kind: "enum",
-        options: ["bus", "tram"],
-        input: { type: "string", nullable: false },
-      },
-    ],
-  },
-} as FieldMeta;
-
+/** A list of numbers: each item one number, from its own source. */
 const TEMPS: FieldMeta = {
   key: "temps",
   label: "Temperatures",
   kind: "array",
   input: { type: "array", nullable: false },
   slots: WHOLE_SLOT,
-  modes: ["entities", "value"],
-  item: { kind: "number_literal", input: { type: "number", nullable: false } },
+  modes: ["items", "value"],
+  element: {
+    key: "temps.*",
+    label: "Temperature",
+    kind: "number_literal",
+    input: { type: "number", nullable: false },
+    slots: TEXT_SLOT,
+  },
 } as FieldMeta;
 
 /** Up to two cars, each set up item by item: a typed name, a battery
@@ -150,12 +125,11 @@ const CARS: FieldMeta = {
   kind: "array",
   input: { type: "array", nullable: false, max_items: 2 },
   slots: WHOLE_SLOT,
-  modes: ["items", "entities", "value"],
+  modes: ["items", "value"],
   element: CAR,
-  item: { kind: "object", input: { type: "object", nullable: false }, properties: [] },
 } as FieldMeta;
 
-const TEMPLATE = { slug: "custom", fields: [TRIP, DEPARTURES, TEMPS, CARS] };
+const TEMPLATE = { slug: "custom", fields: [TRIP, TEMPS, CARS] };
 
 interface Calls {
   sent: Record<string, unknown>[];
@@ -205,14 +179,14 @@ function bindings(panel: AiviPanel): Bindings {
 }
 
 describe("how an input is fed", () => {
-  it("starts an empty object by property and a list of objects from entities", () => {
+  it("starts an empty object by property and an empty list item by item", () => {
     const b: Bindings = { temps: "[1]" };
-    seedModes([TRIP, DEPARTURES, TEMPS], b);
-    expect(b).toEqual({ trip__mode: "properties", departures__mode: "entities", temps: "[1]" });
-    // A list of plain values keeps one value until picked.
+    seedModes([TRIP, TEMPS], b);
+    // A list that holds a value keeps it.
+    expect(b).toEqual({ trip__mode: "properties", temps: "[1]" });
     const empty: Bindings = {};
     seedModes([TEMPS], empty);
-    expect(empty).toEqual({});
+    expect(empty).toEqual({ temps__mode: "items", temps__count: 1 });
   });
 
   it("starts a short list with the items it needs, each by property", () => {
@@ -254,19 +228,19 @@ describe("how an input is fed", () => {
 
   it("reads a way it doesn't offer as one value", () => {
     expect(inputMode(TRIP, { trip__mode: "entities" })).toBe("value");
+    // A list stored with a way no longer offered reads as one value too.
+    expect(inputMode(CARS, { cars__mode: "entities" })).toBe("value");
     expect(inputMode(TRIP, { trip__mode: "properties" })).toBe("properties");
   });
 
-  it("is bound by its properties, its entities, or its value", () => {
+  it("is bound by its properties, its items, or its value", () => {
     expect(inputBound(TRIP, { trip__mode: "properties" })).toBe(false);
     expect(inputBound(TRIP, { trip__mode: "properties", "trip.via": "x" })).toBe(false);
     expect(inputBound(TRIP, { trip__mode: "properties", "trip.from__entity": "sensor.a" })).toBe(
       true,
     );
-    expect(inputBound(DEPARTURES, { departures__mode: "entities" })).toBe(false);
-    expect(
-      inputBound(DEPARTURES, { departures__mode: "entities", departures__entities: ["sensor.a"] }),
-    ).toBe(true);
+    expect(inputBound(TEMPS, { temps__mode: "items", temps__count: 2 })).toBe(false);
+    expect(inputBound(TEMPS, { temps__mode: "items", temps__count: 2, "temps.1": "3" })).toBe(true);
     expect(inputBound(TRIP, { trip: "{}" })).toBeNull();
     const cars = { cars__mode: "items", cars__count: 1, "cars.0__mode": "properties" };
     expect(inputBound(CARS, cars)).toBe(false);
@@ -320,92 +294,14 @@ describe("the editor", () => {
     expect(b["trip__template"]).toBeUndefined();
   });
 
-  it("builds a list from entities and what each item reads", async () => {
-    const hass = tripHass();
-    const { panel, root } = await openTrip(hass);
-    const row = fieldRow(root, "departures");
-    const editor = $(root, "aivi-editor") as unknown as {
-      editorState: { bindings: Bindings };
-      requestUpdate(): void;
-    };
-
-    // Entities are added through the picker.
-    const picker = $(row, "aivi-entity-combobox") as unknown as {
-      onSelect(id: string | null): void;
-    };
-    picker.onSelect("sensor.living_temp");
-    await tick();
-    picker.onSelect("sensor.outdoor_temp");
-    await tick();
-    const b = bindings(panel);
-    expect(b["departures__entities"]).toEqual(["sensor.living_temp", "sensor.outdoor_temp"]);
-    // Full at the template's limit: no picker, a count.
-    expect(row.querySelector("aivi-entity-combobox")).toBeNull();
-    expect(text($(row, ".count"))).toBe("2 of 2");
-
-    // Reordered and removed.
-    $$(row, ".ordrow")[1]?.querySelector<HTMLButtonElement>(".mv")?.click();
-    await tick();
-    expect(b["departures__entities"]).toEqual(["sensor.outdoor_temp", "sensor.living_temp"]);
-    $$(row, ".ordrow")[0]?.querySelector<HTMLButtonElement>(".rm")?.click();
-    await tick();
-    expect(b["departures__entities"]).toEqual(["sensor.living_temp"]);
-
-    // Line reads an attribute the entities have; kind is fixed.
-    const line = $(row, '.readrow[data-read="line"]');
-    setSelect($(line, "select"), "attribute");
-    await tick();
-    const attrs = $$(line, "select")[1] as HTMLSelectElement;
-    expect([...attrs.options].map((o) => o.value)).toContain("friendly_name");
-    setSelect(attrs, "friendly_name");
-    await tick();
-    const kind = $(row, '.readrow[data-read="kind"]');
-    setSelect($(kind, "select"), "fixed");
-    await tick();
-    setSelect($$(kind, "select")[1] as HTMLElement, "tram");
-    await tick();
-    expect(b["departures__read"]).toEqual({
-      line: { source: "attribute", attribute: "friendly_name" },
-      kind: { source: "fixed", value: "tram" },
-    });
-    expect(text($(line, ".freq"))).not.toContain("required");
-
-    // Back to nothing for an optional property.
-    setSelect($(kind, "select"), "");
-    await tick();
-    expect(b["departures__read"]).toEqual({
-      line: { source: "attribute", attribute: "friendly_name" },
-    });
-    editor.requestUpdate();
-  });
-
-  it("reads each item's state for a list of plain values", async () => {
-    const { panel, root } = await openTrip(tripHass());
-    const row = fieldRow(root, "temps");
-    expect(sourceMenu(row).value).toBe("literal");
-
-    setSelect(sourceMenu(row), "entities");
-    await tick();
-    const b = bindings(panel);
-    expect(b["temps__mode"]).toBe("entities");
-    const read = $(row, '.readrow[data-read=""] select') as HTMLSelectElement;
-    expect(read.value).toBe("state");
-    const fixed = [...read.options].map((o) => o.value);
-    expect(fixed).not.toContain("name");
-
-    setSelect(read, "fixed");
-    await tick();
-    setInput($(row, '.readrow[data-read=""] input'), "21.5");
-    expect(b["temps__read"]).toEqual({ "": { source: "fixed", value: 21.5 } });
-  });
-
   it("sets up a short list item by item", async () => {
     const { panel, root } = await openTrip(tripHass());
     const row = fieldRow(root, "cars");
     const b = bindings(panel);
     expect(sourceMenu(row).value).toBe("items");
     const menu = [...(sourceMenu(row) as HTMLSelectElement).options].map((o) => o.text);
-    expect(menu.slice(0, 2)).toEqual(["Item by item", "One entity per item (reads attributes)"]);
+    // Item by item, then the usual sources of the whole list.
+    expect(menu).toEqual(["Item by item", "Fixed value", "Attribute", "Template"]);
 
     // Car 1 is there to fill in, with each property's own description.
     const first = fieldRow(row, "cars.0");
@@ -436,36 +332,38 @@ describe("the editor", () => {
     expect(text($(fieldRow(row, "cars.0"), ".flabel"))).toBe("Car 1");
   });
 
-  it("keeps one entity per item on offer for a short list", async () => {
+  it("sets up a list of numbers one number per item", async () => {
     const { panel, root } = await openTrip(tripHass());
-    setSelect(sourceMenu(fieldRow(root, "cars")), "entities");
-    await tick();
+    const row = fieldRow(root, "temps");
+    expect(sourceMenu(row).value).toBe("items");
+    const first = fieldRow(row, "temps.0");
+    expect(text($(first, ".flabel"))).toBe("Temperature 1");
+    setInput($(first, "input[type=text]"), "21.5");
     const b = bindings(panel);
-    expect(b["cars__mode"]).toBe("entities");
-    expect(b["cars__count"]).toBeUndefined();
-    expect(fieldRow(root, "cars").querySelector("aivi-entity-combobox")).not.toBeNull();
-
-    setSelect(sourceMenu(fieldRow(root, "cars")), "items");
+    expect(b["temps.0"]).toBe(21.5);
+    // Each number has its own sources.
+    setSelect(sourceMenu(first), "entity");
     await tick();
-    expect(b["cars__count"]).toBe(1);
-    expect(fieldRow(root, "cars.0")).toBeTruthy();
+    expect(b["temps.0__entity"]).toBeDefined();
+    $(row, ".additem").click();
+    await tick();
+    expect(text($(fieldRow(row, "temps.1"), ".flabel"))).toBe("Temperature 2");
+    expect(text($(row, ".additem"))).toBe("Add temperature");
   });
 
   it("says under each row what the preview leaves out", async () => {
     const { root } = await openTrip(
       tripHass([
         {
-          pointer: "/departures/0",
-          address: "departures",
-          message: "sensor.gone is left out: line reads nothing it can use.",
+          pointer: "/cars/0",
+          address: "cars.0",
+          message: "Item 1 is left out: it has no value.",
         },
         { pointer: "/trip/from", address: "trip.from", message: "It has no value right now." },
       ]),
     );
     await until(() => !!root.querySelector(".vproblems"), "problems");
-    expect(text($(fieldRow(root, "departures"), ".vproblems"))).toContain(
-      "sensor.gone is left out",
-    );
+    expect(text($(fieldRow(root, "cars.0"), ".vproblems"))).toContain("Item 1 is left out");
     expect(text($(fieldRow(root, "trip.from"), ".vproblems"))).toContain("no value right now");
     expect(fieldRow(root, "trip").querySelector(":scope > .fmain > .vproblems")).toBeNull();
   });

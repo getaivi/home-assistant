@@ -39,6 +39,26 @@ def addressable(name: str) -> bool:
     return bool(name) and "." not in name and "__" not in name
 
 
+def label_of(name: str) -> str:
+    """An input's name as a label: ``line_color`` reads "Line color"."""
+    words = name.replace("_", " ").strip()
+    return (words[:1].upper() + words[1:]) or name
+
+
+def singular(label: str) -> str:
+    """A list's label for one of its items, simply: "Cars" reads "Car",
+    "Batteries" "Battery", "Boxes" "Box", "Doses" "Dose"; "Item" when it
+    can't tell."""
+    lower = label.lower()
+    if lower.endswith("ies") and len(label) > 4:
+        return label[:-3] + "y"
+    if lower.endswith(("sses", "xes", "zes", "ches", "shes")):
+        return label[:-2]
+    if lower.endswith("s") and not lower.endswith("ss") and len(label) > 2:
+        return label[:-1]
+    return "Item"
+
+
 @dataclass(frozen=True, slots=True)
 class InputSpec:
     """One input (or an array's items, or an object's property)."""
@@ -85,13 +105,9 @@ class InputSpec:
 
     @property
     def listable(self) -> bool:
-        """Whether an array input can be built from a list of entities,
-        one item each: items of one value, or objects."""
-        return (
-            self.type == "array"
-            and self.items is not None
-            and self.items.type != "array"
-        )
+        """Whether an array input can be set up item by item: it has an
+        item schema (one value, an object, or a list of its own)."""
+        return self.type == "array" and self.items is not None
 
     @property
     def needed(self) -> bool:

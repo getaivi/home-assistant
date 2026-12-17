@@ -6,8 +6,9 @@ custom-templates.md``), so they are answered here, outside the schema
 check, and the values are checked against the template's own ``inputs``.
 
 The documents in ``templates/`` are Discover templates (Car Charging,
-Parcels) cut down to what the integration reads: ``inputs``, ``actions``
-and the default scenario's values.
+Parcels, and the deeply nested Medication, Departures and Match) cut down
+to what the integration reads: ``inputs``, ``actions`` and the default
+scenario's values.
 """
 
 from __future__ import annotations
@@ -29,6 +30,9 @@ TEMPLATES = Path(__file__).parent / "templates"
 PINNED: dict[tuple[str, str], tuple[str, str, str]] = {
     ("widgets", "ev"): ("Car Charging", "1.0", "car-charging-widget"),
     ("widgets", "parcels"): ("Parcels", "1.2", "parcels-widget"),
+    ("widgets", "pills"): ("Medication", "1.0", "medication-widget"),
+    ("widgets", "commute"): ("Departures", "1.0", "departures-widget"),
+    ("widgets", "match"): ("Match", "1.0", "match-widget"),
     ("activities", "ev-charge"): ("Car Charging", "1.0", "car-charging-activity"),
 }
 

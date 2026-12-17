@@ -24,9 +24,13 @@ WIDGETS = [
     {"slug": "energy", "name": "Energy", "template": "energy"},
     {"slug": "car", "name": "Car", "template": "showcase"},
     {"slug": "fountain", "name": "Fountain", "template": "remote"},
-    # Custom templates (pinned.py): Discover's Car Charging and Parcels.
+    # Custom templates (pinned.py): Discover's Car Charging and Parcels,
+    # and the most nested ones (lists in list items, objects in objects).
     {"slug": "ev", "name": "Model 3", "template": "custom"},
     {"slug": "parcels", "name": "Parcels", "template": "custom"},
+    {"slug": "pills", "name": "Pills", "template": "custom"},
+    {"slug": "commute", "name": "Commute", "template": "custom"},
+    {"slug": "match", "name": "Match day", "template": "custom"},
 ]
 ACTIVITIES = [
     {"slug": "washer", "name": "Washer", "template": "progress"},

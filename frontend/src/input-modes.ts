@@ -1,14 +1,14 @@
 // How a custom template's object or array input is fed, read from the
-// bindings: by property, item by item, from entities, or as one value
+// bindings: by property, item by item, or as one value
 // (custom-inputs.ts draws the controls). Kept apart so the editor's
 // validation reads it without the controls.
 
-import { asString, asStringArray, type Bindings } from "./types/bindings";
+import { asString, type Bindings } from "./types/bindings";
 import type { FieldMeta, InputMode } from "./types/meta";
 import { hasValue } from "./value-source";
 
 /** The keys an object or array input keeps beside its slot's markers. */
-export type InputMarker = "mode" | "entities" | "read" | "count";
+export type InputMarker = "mode" | "count";
 
 export function inputKey(addr: string, marker: InputMarker): string {
   return `${addr}__${marker}`;
@@ -67,8 +67,8 @@ function holdsAny(b: Bindings, addr: string): boolean {
 
 /** A new item's (or a new form's) way of feeding each object and list
  * that holds nothing yet: an object by property, a list item by item
- * (with the items it can't do without) or from entities, the ways that
- * need no JSON. Nested objects and items too. */
+ * (with the items it can't do without), the ways that need no JSON.
+ * Nested objects and items too. */
 export function seedModes(fields: readonly FieldMeta[], b: Bindings): void {
   for (const field of fields) {
     if (!field.modes || holdsAny(b, field.key)) continue;
@@ -79,8 +79,7 @@ export function seedModes(fields: readonly FieldMeta[], b: Bindings): void {
     } else if (first === "items" && field.element) {
       b[inputKey(field.key, "mode")] = first;
       seedItems(field, b, Math.max(1, fewestItems(field)));
-    } else if (first === "entities" && field.item?.properties)
-      b[inputKey(field.key, "mode")] = first;
+    }
   }
 }
 
@@ -95,8 +94,7 @@ export function seedItems(field: FieldMeta, b: Bindings, count: number): void {
 }
 
 /** Whether an object or array input is fed enough to send: by property,
- * every property it needs and some; item by item, some item; from
- * entities, some entity. `null` for an input fed as one value (the
+ * every property it needs and some; item by item, some item. `null` for an input fed as one value (the
  * slot's rule applies). */
 export function inputBound(field: FieldMeta, b: Bindings): boolean | null {
   switch (inputMode(field, b)) {
@@ -112,8 +110,6 @@ export function inputBound(field: FieldMeta, b: Bindings): boolean | null {
       const items = Array.from({ length: count }, (_, i) => itemField(field, i));
       return items.some((item) => !!item && fieldBound(item, b));
     }
-    case "entities":
-      return asStringArray(b[inputKey(field.key, "entities")]).length > 0;
     default:
       return null;
   }

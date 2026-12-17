@@ -128,16 +128,10 @@ export const formStyles = css`
     display: flex; flex-direction: column; align-items: stretch; gap: var(--aivi-sp2); }
 
   /* A custom template's object by property, or a list item by item: its
-     rows on the fold's rail, a full field row each. A list from entities: the entities, then what
-     each item reads, one option row per property. */
+     rows on the fold's rail, a full field row each. */
   .subfields { margin-top: var(--aivi-sp1); gap: var(--aivi-sp3); }
   /* A list item by item: each item's remove at its label's far end. */
   .flab .itemrm { margin-left: auto; padding: var(--aivi-sp1) 6px; }
-  .reads { margin-top: var(--aivi-sp2); }
-  .readrow > .k { gap: 6px; }
-  .readctl { display: flex; flex-wrap: wrap; gap: var(--aivi-sp1) var(--aivi-sp2); }
-  .readctl > select, .readctl > input { flex: 1 1 160px; width: auto; }
-  .readctl > .fhint { flex-basis: 100%; }
   .ordhead .eid { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; font-family: ui-monospace, Menlo, monospace;
     font-size: var(--aivi-fs-xs); color: var(--aivi-muted); }

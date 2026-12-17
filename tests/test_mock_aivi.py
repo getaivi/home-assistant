@@ -75,7 +75,7 @@ def _json(response: Any) -> Any:
 
 def test_listings_page_with_opaque_cursors(client) -> None:
     slugs, cursor = [], None
-    for _ in range(5):
+    for _ in range(10):
         query = "limit=50" + (f"&cursor={cursor}" if cursor else "")
         page = _json(client.get(f"/widgets?{query}", headers=AUTH))
         slugs += [item["slug"] for item in page["items"]]
@@ -559,3 +559,13 @@ async def test_custom_templates_speak_the_integrations_contract(
     )
     assert press.status_code == 202
     assert mock.LOG[-1][1]["data"] == {"action": "lock", "data": "1", "kind": "button"}
+
+
+@pytest.mark.parametrize("slug", ["ev", "parcels", "pills", "commute", "match"])
+def test_each_custom_templates_sample_values_fit_it(mock, slug: str) -> None:
+    """The default scenario of every cut-down Discover template is a push
+    the mock takes: the documents and the check agree."""
+    _, _, file = mock.pinned.PINNED["widgets", slug]
+    doc = mock.pinned.document(file)
+    values = doc["scenarios"][doc["default_scenario"]]["values"]
+    assert mock.pinned.values_errors("widgets", slug, values) == []

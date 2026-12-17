@@ -1,0 +1,210 @@
+{
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "stops": {
+        "type": "array",
+        "maxItems": 2,
+        "description": "One or two stops, each with its next departures. The first stop leads in the small sizes.",
+        "items": {
+          "type": "object",
+          "description": "A stop and its next departures.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "The stop as the person knows it: Odenplan, München Marienplatz. Add the direction if it helps: Odenplan, to the city."
+            },
+            "departures": {
+              "type": "array",
+              "maxItems": 12,
+              "description": "The next departures in time order, at most 12 (the large sizes show up to 8 and 12). Departures already gone by the time a redraw happens drop out by themselves. An empty list says no departures are coming (the night).",
+              "items": {
+                "type": "object",
+                "description": "One departure from this stop.",
+                "properties": {
+                  "line": {
+                    "type": "string",
+                    "maxLength": 16,
+                    "description": "The line's short name as the operator writes it: 41, S8, ICE 1234, 4 (GTFS route_short_name, Entur publicCode, transport.rest line.name)."
+                  },
+                  "line_color": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 7,
+                    "description": "The operator's colour for the line, #RRGGBB or RRGGBB as GTFS route_color has it. Null draws a grey badge."
+                  },
+                  "line_text_color": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 7,
+                    "description": "The text colour on the line's badge, #RRGGBB or RRGGBB (GTFS route_text_color). Null is white on a coloured badge."
+                  },
+                  "mode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "train",
+                      "metro",
+                      "tram",
+                      "bus",
+                      "ferry",
+                      "other"
+                    ],
+                    "description": "What runs: train, metro, tram, bus, ferry or other. Picks the symbol; null is other."
+                  },
+                  "direction": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "description": "Where it goes, as the vehicle's sign says: Uppsala C, Flughafen München (GTFS trip_headsign, Entur destinationDisplay.frontText, transport.rest direction)."
+                  },
+                  "planned_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The timetabled departure."
+                  },
+                  "expected_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "The real-time departure. Null when the source has no real-time data for it: the planned time is shown alone."
+                  },
+                  "platform": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 8,
+                    "description": "The platform, track or stop letter it leaves from now: 2, 11a, B."
+                  },
+                  "planned_platform": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 8,
+                    "description": "The timetabled platform. When it differs from platform, the change is marked."
+                  },
+                  "cancelled": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "True when this departure is cancelled. Null or false: it runs."
+                  }
+                },
+                "required": [
+                  "line",
+                  "direction",
+                  "planned_at"
+                ]
+              }
+            }
+          },
+          "required": [
+            "name",
+            "departures"
+          ]
+        }
+      }
+    },
+    "required": [
+      "stops"
+    ]
+  },
+  "actions": {},
+  "default_scenario": "On time",
+  "scenarios": {
+    "On time": {
+      "values": {
+        "stops": [
+          {
+            "name": "Odenplan",
+            "departures": [
+              {
+                "line": "41",
+                "line_color": "#EC619F",
+                "mode": "train",
+                "direction": "Uppsala C",
+                "planned_at": "2026-12-14T17:24:00Z",
+                "expected_at": "2026-12-14T17:24:00Z",
+                "platform": "1"
+              },
+              {
+                "line": "40",
+                "line_color": "#EC619F",
+                "mode": "train",
+                "direction": "Södertälje C",
+                "planned_at": "2026-12-14T17:27:00Z",
+                "expected_at": "2026-12-14T17:27:00Z",
+                "platform": "2"
+              },
+              {
+                "line": "43",
+                "line_color": "#EC619F",
+                "mode": "train",
+                "direction": "Nynäshamn",
+                "planned_at": "2026-12-14T17:31:00Z",
+                "expected_at": "2026-12-14T17:31:00Z",
+                "platform": "2"
+              },
+              {
+                "line": "41",
+                "line_color": "#EC619F",
+                "mode": "train",
+                "direction": "Märsta",
+                "planned_at": "2026-12-14T17:39:00Z",
+                "expected_at": "2026-12-14T17:39:00Z",
+                "platform": "1"
+              },
+              {
+                "line": "42X",
+                "line_color": "#EC619F",
+                "mode": "train",
+                "direction": "Arlanda C",
+                "planned_at": "2026-12-14T17:44:00Z",
+                "expected_at": "2026-12-14T17:44:00Z",
+                "platform": "1"
+              },
+              {
+                "line": "40",
+                "line_color": "#EC619F",
+                "mode": "train",
+                "direction": "Uppsala C",
+                "planned_at": "2026-12-14T17:54:00Z",
+                "expected_at": "2026-12-14T17:54:00Z",
+                "platform": "1"
+              },
+              {
+                "line": "43",
+                "line_color": "#EC619F",
+                "mode": "train",
+                "direction": "Västerhaninge",
+                "planned_at": "2026-12-14T18:01:00Z",
+                "expected_at": "2026-12-14T18:01:00Z",
+                "platform": "2"
+              },
+              {
+                "line": "41",
+                "line_color": "#EC619F",
+                "mode": "train",
+                "direction": "Södertälje C",
+                "planned_at": "2026-12-14T18:09:00Z",
+                "expected_at": "2026-12-14T18:09:00Z",
+                "platform": "2"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

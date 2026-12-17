@@ -31,7 +31,15 @@ from ..sourcing import SlotUse, ValueSlot
 from ..switchboard import PRESSED, TOGGLE_OFF, TOGGLE_ON
 from ..templates.definition import FieldDef, TemplateDef
 from . import nested
-from .schema import AIVI_ICON, ActionSpec, InputSpec, parse_actions, parse_inputs
+from .schema import (
+    AIVI_ICON,
+    ActionSpec,
+    InputSpec,
+    label_of,
+    parse_actions,
+    parse_inputs,
+    singular,
+)
 
 #: The template slug Aivi lists every custom widget and activity with.
 CUSTOM_TEMPLATE: Final = "custom"
@@ -174,10 +182,6 @@ class InputBlock(Slotted):
     def slot_uses(self, key: str, data: dict[str, Any]) -> Iterator[SlotUse]:
         return nested.slot_uses(self.spec, key, data)
 
-    def entities(self, key: str, data: dict[str, Any]) -> set[str]:
-        """The entities its lists are built from."""
-        return nested.entities(self.spec, key, data)
-
     def resolve(self, key: str, data: dict[str, Any], resolver: StateResolver) -> Any:
         value = nested.Resolution(data, resolver, explain=False).value(
             self.spec, key, f"/{nested.pointer_part(key)}"
@@ -204,12 +208,6 @@ class InputBlock(Slotted):
         return described
 
 
-def label_of(name: str) -> str:
-    """An input's name as a label: ``line_color`` reads "Line color"."""
-    words = name.replace("_", " ").strip()
-    return (words[:1].upper() + words[1:]) or name
-
-
 def _control(spec: InputSpec) -> dict[str, Any]:
     """The control a value of the input is typed in."""
     if spec.type == "boolean":
@@ -225,30 +223,11 @@ def _control(spec: InputSpec) -> dict[str, Any]:
     return {"kind": "text", "template": True}
 
 
-def _item_meta(spec: InputSpec) -> dict[str, Any]:
-    """An array's items as the panel maps entities onto them: their
-    schema, and each property's (object items)."""
-    meta: dict[str, Any] = {**_control(spec), "input": input_meta(spec)}
-    if not spec.leaf:
-        meta["properties"] = [
-            {
-                "name": prop.name,
-                "label": label_of(prop.name),
-                "required": prop.needed,
-                **_control(prop),
-                "input": input_meta(prop),
-                **({"hint": prop.description} if prop.description else {}),
-            }
-            for prop in spec.properties
-        ]
-    return meta
-
-
 def describe_input(spec: InputSpec, address: str) -> dict[str, Any]:
     """An input (or a property, at its address) as the panel builds its
     row: its control, label, hint and schema, its slot, and how else it
-    can be fed (``modes``: by property, or item by item or from entities,
-    then as one value). A list's ``element`` is the row of one of its
+    can be fed (``modes``: by property or item by item, then as one
+    value). A list's ``element`` is the row of one of its
     fixed items, at ``<address>.*``."""
     described: dict[str, Any] = {
         "key": address,
@@ -267,14 +246,9 @@ def describe_input(spec: InputSpec, address: str) -> dict[str, Any]:
             for prop in nested.properties_of(spec)
         ]
     elif spec.listable and spec.items is not None:
-        # A short list is a few things set up one by one (two cars); a
-        # longer one follows whatever entities there are (parcels).
-        described["modes"] = (
-            [nested.ITEMS, nested.ENTITIES, "value"]
-            if fixed_items_first(spec)
-            else [nested.ENTITIES, nested.ITEMS, "value"]
-        )
-        described["item"] = _item_meta(spec.items)
+        # A list is set up item by item; one value (its whole JSON, an
+        # attribute or a template) stays the escape hatch.
+        described["modes"] = [nested.ITEMS, "value"]
         described["element"] = {
             **describe_input(spec.items, nested.child(address, ITEM_PLACEHOLDER)),
             "label": singular(label_of(spec.name)),
@@ -285,29 +259,6 @@ def describe_input(spec: InputSpec, address: str) -> dict[str, Any]:
 #: The index in ``element``'s addresses the panel puts each item's in
 #: place of (``cars.*.name`` for ``cars.0.name``).
 ITEM_PLACEHOLDER: Final = "*"
-
-#: The most items a list may hold to be set up item by item first.
-FIXED_ITEMS_MAX: Final = 4
-
-
-def fixed_items_first(spec: InputSpec) -> bool:
-    """Whether a list's form starts with fixed items, each set up on its
-    own, rather than one item per entity: a list of at most
-    ``FIXED_ITEMS_MAX`` items."""
-    return spec.max_items is not None and 0 < spec.max_items <= FIXED_ITEMS_MAX
-
-
-def singular(label: str) -> str:
-    """A list's label for one of its items, simply: "Cars" reads "Car",
-    "Batteries" "Battery", "Boxes" "Box"; "Item" when it can't tell."""
-    lower = label.lower()
-    if lower.endswith("ies") and len(label) > 4:
-        return label[:-3] + "y"
-    if lower.endswith(("ses", "xes", "zes", "ches", "shes")):
-        return label[:-2]
-    if lower.endswith("s") and not lower.endswith("ss") and len(label) > 2:
-        return label[:-1]
-    return "Item"
 
 
 def input_meta(spec: InputSpec) -> dict[str, Any]:

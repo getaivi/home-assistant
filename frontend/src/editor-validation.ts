@@ -26,7 +26,7 @@ export function isBound(field: FieldMeta, b: Bindings): boolean {
     const v = b[field.key];
     return Array.isArray(v) && v.length > 0;
   }
-  // A custom template's object by property, or list from entities.
+  // A custom template's object by property, or list item by item.
   return inputBound(field, b) ?? hasValue(b, field.key);
 }
 

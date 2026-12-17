@@ -20,7 +20,7 @@ FRONTEND = ROOT / "custom_components" / "aivi" / "frontend"
 # autocomplete and commands (about 106 KB, with the drawn caret and
 # selection the expanded editor keeps in view without the focus) plus the
 # Jinja support. The panel grew by custom templates' object and list
-# inputs (fed by property, from entities). Each pattern matches exactly
+# inputs (fed by property, item by item). Each pattern matches exactly
 # one built file.
 BUDGETS = {
     "aivi-panel.js": 158_000,

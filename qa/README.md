@@ -117,20 +117,27 @@ rerun `make qa` (or `make bundle`) and hard-reload the browser tab.
    The status page has a button for every action of the switchboards and
    remotes pushed so far.
 
-5. **Feed a custom template.** The mock lists two widgets (**Model 3**,
-   **Parcels**) and a Live Activity (**Car charging**) made from custom
-   templates: Discover's Car Charging and Parcels, cut down in
-   `mock-aivi/mock_aivi/templates/`. Set one up like any other: each
-   input is a field, with the template's description under it. The car
-   helpers (*Car battery*, *Car charge limit*, *Car range*, *Car charger
-   power*, *Car charge state*, *Car locked*) feed Car Charging. On
-   **Model 3**, `cars` is set up item by item: **Car 1** is there to
-   fill in (type its name, pick *Car battery* and *Car charge state*
-   from each property's source menu), and **Add car** gives **Car 2**,
-   fed by the *Second car* helpers. **Parcels** starts with one entity
-   per item, each item reading its entity. A push is checked
-   against the template's inputs, and one that doesn't fit is refused with
-   `values_invalid`, naming the value. Press a button as above, with the
+5. **Feed a custom template.** The mock lists five widgets (**Model 3**,
+   **Parcels**, **Pills**, **Commute**, **Match day**) and a Live Activity
+   (**Car charging**) made from custom templates: Discover's Car Charging,
+   Parcels, Medication, Departures and Match, cut down in
+   `mock-aivi/mock_aivi/templates/`. Set one up like any other: each input
+   is a field, with the template's description under it, and every list is
+   set up item by item (**Car 1**, **Add car**), each item a form of its
+   own; a list inside an item has its own **Add** (Commute's **Stop 1**
+   holds **Departure 1**, Pills' **Dose 1** holds **Medicine 1**). A list
+   can still take its whole JSON from an attribute or a template, in its
+   source menu. Helpers to bind:
+   - **Model 3** and **Car charging**: *Car battery*, *Car charge limit*,
+     *Car range*, *Car charger power*, *Car charge state*, *Car locked*;
+     the *Second car* helpers for **Car 2**.
+   - **Parcels**: *Parcel tracking number* and *Parcel status* for
+     **Parcel 1**, the *Second parcel* ones for **Parcel 2**.
+   - **Pills**: *Dose state*. **Commute**: *Next bus* (a timestamp, always
+     12 minutes out). **Match day** has none: type its values.
+
+   A push is checked against the template's inputs, and one that doesn't
+   fit is refused with `values_invalid`, naming the value. Press a button as above, with the
    control's own data:
 
    ```bash

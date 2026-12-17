@@ -1,7 +1,6 @@
 """A custom template's object and array inputs: an object fed property by
-property, an array set up item by item or built from a list of entities,
-one value as the escape hatch, and what the preview and a save say about
-each."""
+property, an array item by item, one value as the escape hatch, and what
+the preview and a save say about each."""
 
 from __future__ import annotations
 
@@ -90,19 +89,29 @@ ATTRS: dict[str, dict[str, Any]] = {
     "sensor.gone": {"friendly_name": "Gone"},
 }
 
-#: Departures built from the two sensors: line and delay from attributes,
-#: the time from the state, a fixed kind, the entity id.
+
+#: Departures set up item by item from the two sensors: line and delay
+#: from attributes, the time from the state, a fixed kind, the entity id.
+def _departure(index: int, sensor: str) -> dict[str, Any]:
+    at = f"departures.{index}"
+    return {
+        f"{at}__mode": "properties",
+        f"{at}.line__entity": sensor,
+        f"{at}.line__attribute": "line",
+        f"{at}.time__entity": sensor,
+        f"{at}.delay__entity": sensor,
+        f"{at}.delay__attribute": "delay",
+        f"{at}.kind": "bus",
+        f"{at}.id": sensor,
+        f"{at}.tags": '["late"]',
+    }
+
+
 DEPARTURES: dict[str, Any] = {
-    "departures__mode": "entities",
-    "departures__entities": ["sensor.bus", "sensor.tram"],
-    "departures__read": {
-        "line": {"source": "attribute", "attribute": "line"},
-        "time": {"source": "state"},
-        "delay": {"source": "attribute", "attribute": "delay"},
-        "kind": {"source": "fixed", "value": "bus"},
-        "id": {"source": "entity_id"},
-        "tags": {"source": "fixed", "value": '["late"]'},
-    },
+    "departures__mode": "items",
+    "departures__count": 2,
+    **_departure(0, "sensor.bus"),
+    **_departure(1, "sensor.tram"),
 }
 
 TRIP: dict[str, Any] = {
@@ -204,101 +213,6 @@ def test_an_optional_object_with_nothing_bound_is_left_out() -> None:
     assert "leg" not in content["trip"]
 
 
-def test_entities_that_read_nothing_are_left_out_of_the_list() -> None:
-    data = bindings(
-        departures__entities=["sensor.gone", "sensor.bus", "sensor.tram", "sensor.x"]
-    )
-
-    content = engine.resolve(TEMPLATE, data, resolver())
-    assert content is not None
-
-    # Cut to maxItems first, then the item without a time is dropped.
-    assert [item["id"] for item in content["departures"]] == ["sensor.bus"]
-    assert TEMPLATE.explain is not None
-    issues = TEMPLATE.explain(data, resolver())
-    assert [i["message"] for i in issues if i["address"] == "departures"] == [
-        "Only the first 2 of 4 entities are sent.",
-        "sensor.gone is left out: line reads nothing it can use.",
-    ]
-    assert issues[-1]["pointer"] == "/departures/0"
-
-
-def test_more_dropped_entities_are_counted() -> None:
-    record = CustomRecord(
-        "tpl_1",
-        "ver_1",
-        "Trip",
-        None,
-        {
-            "type": "object",
-            "properties": {
-                "names": {
-                    "type": "array",
-                    "maxItems": 10,
-                    "items": {"type": "number"},
-                }
-            },
-        },
-    )
-    template = custom_template(record)
-    data = {
-        "names__mode": "entities",
-        "names__entities": [f"sensor.n{i}" for i in range(5)],
-    }
-    assert template.explain is not None
-
-    messages = [i["message"] for i in template.explain(data, Resolver())]
-
-    assert messages[-1] == "2 more entities are left out."
-    assert messages[0] == "sensor.n0 is left out: it reads nothing the list can take."
-    assert engine.resolve(template, data, Resolver()) == {"names": []}
-
-
-def test_items_of_one_value_read_each_entitys_state() -> None:
-    data = bindings(
-        temps__mode="entities",
-        temps__entities=["sensor.a", "sensor.b"],
-    )
-    reads = resolver(**{"sensor.a": "20.5", "sensor.b": "21"})
-
-    content = engine.resolve(TEMPLATE, data, reads)
-    assert content is not None
-    assert content["temps"] == [20.5, 21]
-
-    data["temps__read"] = {"": {"source": "attribute", "attribute": "t"}}
-    content = engine.resolve(TEMPLATE, data, reads)
-    assert content is not None
-    assert content["temps"] == []
-
-
-def test_every_read_takes_what_it_names() -> None:
-    data = bindings(
-        departures__read={
-            "line": {"source": "name"},
-            "time": {"source": "last_reported"},
-            "destination": {"source": "state"},
-            "id": {"source": "nonsense"},
-        },
-        departures__entities=["sensor.home"],
-    )
-
-    content = engine.resolve(TEMPLATE, data, resolver())
-    assert content is not None
-
-    assert content["departures"] == [
-        {
-            "line": "sens",
-            "time": "2026-12-15T09:00:00+00:00",
-            "destination": "Home",
-        }
-    ]
-    # Without a resolver that knows when an entity reported, no time.
-    plain = Resolver(STATES, ATTRS, renders={"{{ 'Work' }}": "Work"})
-    content = engine.resolve(TEMPLATE, data, plain)
-    assert content is not None
-    assert content["departures"] == []
-
-
 def test_a_list_read_whole_says_what_it_leaves_out() -> None:
     data = bindings(**{"temps__template": "{{ [1, 'x', 2, 3, 4] }}"})
     assert TEMPLATE.explain is not None
@@ -359,6 +273,21 @@ def test_the_parts_are_what_the_binding_reads() -> None:
         "icon",
         "status",
         "tap_url",
+        # Each departure's properties, as any input's.
+        *(
+            f"departures.{i}.{name}"
+            for i in (0, 1)
+            for name in (
+                "line",
+                "destination",
+                "time",
+                "delay",
+                "kind",
+                "id",
+                "seen",
+                "tags",
+            )
+        ),
     }
 
 
@@ -375,50 +304,10 @@ def test_the_parts_are_what_the_binding_reads() -> None:
             "The value of trip.leg.minutes doesn't fit the template:"
             " it must be a number",
         ),
+        # A way an earlier build offered is set up again.
         (
-            {"departures__read": {"time": {"source": "state"}}},
-            "Each item of departures needs line: pick what it reads",
-        ),
-        (
-            {
-                "departures__read": {
-                    **DEPARTURES["departures__read"],
-                    "line": {"source": "attribute", "attribute": ""},
-                }
-            },
-            "line of each item of departures: pick the attribute it reads",
-        ),
-        (
-            {
-                "departures__read": {
-                    **DEPARTURES["departures__read"],
-                    "kind": {"source": "fixed", "value": "ship"},
-                }
-            },
-            "kind of each item of departures: it must be one of bus, tram",
-        ),
-        (
-            {
-                "departures__read": {
-                    **DEPARTURES["departures__read"],
-                    "kind": {"source": "fixed"},
-                }
-            },
-            "kind of each item of departures: type its fixed value",
-        ),
-        (
-            {
-                "departures__read": {
-                    **DEPARTURES["departures__read"],
-                    "kind": {"source": "sky"},
-                }
-            },
-            "kind of each item of departures: it reads nothing",
-        ),
-        ({"departures__entities": "sensor.bus"}, "departures must list entity ids"),
-        (
-            {"temps__mode": "entities", "temps__read": {"": "state"}},
-            "Each item of temps: it reads nothing",
+            {"temps__mode": "entities", "temps__entities": ["sensor.a"]},
+            "temps is set up a way this version no longer offers: set it up again",
         ),
         (
             {"temps": "[1, 2, 3, 4]"},
@@ -457,9 +346,8 @@ def test_the_form_describes_the_parts() -> None:
     ]
 
     departures = fields["departures"]
-    # A short list is set up item by item first; one item per entity and
-    # one value stay on offer.
-    assert departures["modes"] == ["items", "entities", "value"]
+    # Every list is set up item by item; one value stays on offer.
+    assert departures["modes"] == ["items", "value"]
     element = departures["element"]
     assert element["key"] == "departures.*"
     assert element["label"] == "Departure"
@@ -468,17 +356,21 @@ def test_the_form_describes_the_parts() -> None:
         "departures.*.line",
         "departures.*.destination",
     ]
-    item = departures["item"]
-    assert item["kind"] == "object"
-    names = {p["name"]: p for p in item["properties"]}
-    assert names["line"]["required"] is True
-    assert names["destination"]["required"] is False
-    assert names["kind"]["options"] == ["bus", "tram"]
-    assert names["delay"]["kind"] == "number_literal"
-    assert fields["temps"]["item"] == {
-        "kind": "number_literal",
-        "input": {"type": "number", "nullable": False},
-    }
+    names = {p["key"]: p for p in element["properties"]}
+    assert names["departures.*.line"]["required"] is True
+    assert names["departures.*.destination"]["required"] is False
+    assert names["departures.*.kind"]["options"] == ["bus", "tram"]
+    assert names["departures.*.delay"]["kind"] == "number_literal"
+    # A list in an item has items of its own.
+    tags = names["departures.*.tags"]
+    assert tags["modes"] == ["items", "value"]
+    assert tags["element"]["key"] == "departures.*.tags.*"
+    assert tags["element"]["label"] == "Tag"
+    # A list of numbers: each item one number, with the usual sources.
+    temps = fields["temps"]["element"]
+    assert temps["key"] == "temps.*"
+    assert temps["kind"] == "number_literal"
+    assert temps["slots"][""]["sources"] == ["entity", "attribute", "template"]
 
     # An Aivi icon or value is one value, never fed by its parts.
     assert fields["icon"]["kind"] == "icon"
@@ -607,17 +499,22 @@ def test_a_required_nullable_property_is_never_left_absent() -> None:
 async def test_the_preview_names_what_is_left_out(hass: HomeAssistant) -> None:
     for entity_id, state in STATES.items():
         hass.states.async_set(entity_id, state, ATTRS.get(entity_id, {}))
-    data = bindings(departures__entities=["sensor.gone", "sensor.bus"])
+    data = bindings(**{"departures.0.time__entity": "sensor.gone"})
 
     result = await async_preview(hass, TEMPLATE, data)
 
-    assert result["content"]["departures"][0]["id"] == "sensor.bus"
+    assert result["content"]["departures"][0]["id"] == "sensor.tram"
     assert result["problems"] == [
         {
+            "pointer": "/departures/0/time",
+            "address": "departures.0.time",
+            "message": "It has no value right now.",
+        },
+        {
             "pointer": "/departures/0",
-            "address": "departures",
-            "message": "sensor.gone is left out: line reads nothing it can use.",
-        }
+            "address": "departures.0",
+            "message": "Departure 1 is left out: it has no value.",
+        },
     ]
     # Each property's source has its own feedback.
     assert result["fields"]["trip.from"]["status"] == "ok"
@@ -775,23 +672,17 @@ async def test_the_preview_names_the_item_left_out(hass: HomeAssistant) -> None:
     assert {
         "pointer": "/departures/0",
         "address": "departures.0",
-        "message": "Item 1 is left out: it has no value.",
+        "message": "Departure 1 is left out: it has no value.",
     } in result["problems"]
 
 
-def test_short_lists_start_item_by_item() -> None:
-    from custom_components.aivi.custom.template import singular
+def test_every_list_is_set_up_item_by_item() -> None:
+    from custom_components.aivi.custom.schema import singular
 
     assert [
-        singular(w) for w in ("Cars", "Batteries", "Boxes", "Parcels", "Glass", "Data")
-    ] == [
-        "Car",
-        "Battery",
-        "Box",
-        "Parcel",
-        "Item",
-        "Item",
-    ]
+        singular(w)
+        for w in ("Cars", "Batteries", "Boxes", "Doses", "Classes", "Glass", "Data")
+    ] == ["Car", "Battery", "Box", "Dose", "Class", "Item", "Item"]
     record = CustomRecord(
         "tpl_2",
         "ver_1",
@@ -800,14 +691,164 @@ def test_short_lists_start_item_by_item() -> None:
         {
             "type": "object",
             "properties": {
-                "few": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
-                "many": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
+                "many": {"type": "array", "maxItems": 12, "items": {"type": "string"}},
                 "open": {"type": "array", "items": {"type": "string"}},
+                "grid": {
+                    "type": "array",
+                    "items": {"type": "array", "items": {"type": "integer"}},
+                },
             },
         },
         {},
     )
     fields = {f["key"]: f for f in describe_template(custom_template(record))["fields"]}
-    assert fields["few"]["modes"][0] == "items"
-    assert fields["many"]["modes"][0] == "entities"
-    assert fields["open"]["modes"][0] == "entities"
+    assert {key: f["modes"] for key, f in fields.items() if "modes" in f} == {
+        "many": ["items", "value"],
+        "open": ["items", "value"],
+        "grid": ["items", "value"],
+    }
+    # A list of lists: each row a list of its own, item by item.
+    row = fields["grid"]["element"]
+    assert row["modes"] == ["items", "value"]
+    assert row["element"]["key"] == "grid.*.*"
+    data = {
+        "grid__mode": "items",
+        "grid__count": 2,
+        "grid.0__mode": "items",
+        "grid.0__count": 2,
+        "grid.0.0": "1",
+        "grid.0.1__entity": "sensor.minutes",
+        "grid.1": "[7, 8]",
+    }
+    template = custom_template(record)
+    assert engine.resolve(template, data, resolver()) == {"grid": [[1, 12], [7, 8]]}
+
+
+def test_a_list_holds_its_fewest_items() -> None:
+    record = CustomRecord(
+        "tpl_3",
+        "ver_1",
+        "Pair",
+        "1.0",
+        {
+            "type": "object",
+            "properties": {
+                "pair": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {"type": "number"},
+                }
+            },
+        },
+        {},
+    )
+    template = custom_template(record)
+    one = {"pair__mode": "items", "pair__count": 2, "pair.0": "1"}
+    assert template.explain is not None
+
+    # One of two items has a value: too few to send.
+    assert engine.resolve(template, one, Resolver()) == {}
+    assert {
+        "pointer": "/pair",
+        "address": "pair",
+        "message": "It needs at least 2 items with a value.",
+    } in template.explain(one, Resolver())
+    assert engine.resolve(template, {**one, "pair.1": "2"}, Resolver()) == {
+        "pair": [1, 2]
+    }
+    # A count that is not one counts no items.
+    assert engine.resolve(template, {**one, "pair__count": "2"}, Resolver()) == {}
+
+
+def test_an_untouched_object_says_nothing_yet() -> None:
+    data = {
+        key: value for key, value in bindings().items() if not key.startswith("trip")
+    }
+    data["trip__mode"] = "properties"
+    assert TEMPLATE.explain is not None
+
+    issues = TEMPLATE.explain(data, resolver())
+
+    # Its required marks say it; once one property is set, the rest do.
+    assert not [i for i in issues if i["address"].startswith("trip")]
+    data["trip.from"] = "Home"
+    assert {
+        "pointer": "/trip/to",
+        "address": "trip.to",
+        "message": "Set it: the template needs it.",
+    } in TEMPLATE.explain(data, resolver())
+
+
+def test_a_list_in_an_item_is_checked_at_its_depth() -> None:
+    record = CustomRecord(
+        "tpl_4",
+        "ver_1",
+        "Commute",
+        "1.0",
+        {
+            "type": "object",
+            "required": ["stops"],
+            "properties": {
+                "stops": {
+                    "type": "array",
+                    "maxItems": 2,
+                    "items": {
+                        "type": "object",
+                        "required": ["name", "departures"],
+                        "properties": {
+                            "name": {"type": "string"},
+                            "departures": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["line"],
+                                    "properties": {
+                                        "line": {"type": "string"},
+                                        "mode": {
+                                            "type": "string",
+                                            "enum": ["bus", "tram"],
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                }
+            },
+        },
+        {},
+    )
+    template = custom_template(record)
+    data = {
+        "stops__mode": "items",
+        "stops__count": 1,
+        "stops.0__mode": "properties",
+        "stops.0.name": "Odenplan",
+        "stops.0.departures__mode": "items",
+        "stops.0.departures__count": 2,
+        "stops.0.departures.0__mode": "properties",
+        "stops.0.departures.0.line": "4",
+        "stops.0.departures.0.mode__entity": "sensor.mode",
+        "stops.0.departures.1__mode": "properties",
+    }
+    assert template.save_problem is not None
+    assert template.explain is not None
+
+    assert template.save_problem(data) == (
+        "stops[1].departures[2] has nothing set: set it or remove it"
+    )
+    assert template.save_problem({**data, "stops.0.departures.1.mode": "ship"}) == (
+        "stops[1].departures[2].line needs a value: the template needs it"
+    )
+    reads = Resolver({"sensor.mode": "tram"})
+    assert engine.resolve(template, data, reads) == {
+        "stops": [{"name": "Odenplan", "departures": [{"line": "4", "mode": "tram"}]}]
+    }
+    # The empty departure is not sent; the save names it, the preview
+    # leaves it be.
+    assert not [
+        i
+        for i in template.explain(data, reads)
+        if i["address"].startswith("stops.0.departures.1")
+    ]
