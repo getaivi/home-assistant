@@ -405,6 +405,12 @@ class AiohttpAiviClient:
                     raise AiviValidationError(
                         detail, _errors(reason), code=_code(reason)
                     )
+                if resp.status == 503:
+                    # ``checker_unavailable``: a custom template's values
+                    # could not be checked; nothing was stored.
+                    raise AiviUnavailableError(
+                        "Aivi API returned 503", code=_code(await resp.text())
+                    )
                 await _check(resp)
         except (TimeoutError, aiohttp.ClientError) as err:
             raise AiviError(f"Cannot reach Aivi: {err}") from err

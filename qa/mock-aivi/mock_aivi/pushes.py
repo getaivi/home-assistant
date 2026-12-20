@@ -34,9 +34,8 @@ def patch_widget(slug: str, body: dict[str, Any]) -> Response:
     if widget is None:
         return detail(404, "Widget not found")
     content = body["content"]
-    if content.get("template", widget["template"]) != widget["template"]:
-        return detail(400, "Template mismatch")
-    content = {**content, "template": widget["template"]}
+    if (refused := mismatch("widget", widget["template"], content)) is not None:
+        return refused
     if errors := content_errors(content):
         return refusal(errors)
     if stored_size(content) > MAX_CONTENT_BYTES:
@@ -50,6 +49,21 @@ def patch_widget(slug: str, body: dict[str, Any]) -> Response:
     record(slug, body["content"], **extra)
     stored = stored_form(content, {"$ref": "#/components/schemas/WidgetContent-Input"})
     return json_response(200, {"content": stored, "stale_after": stale_after})
+
+
+def mismatch(noun: str, template: str, content: dict[str, Any]) -> Response | None:
+    """A built-in template's ``400 Template mismatch``: content for another
+    template, or with no ``template`` (a custom template's values)."""
+    sent = content.get("template")
+    if sent is None:
+        return detail(
+            400,
+            f'Template mismatch: this {noun}\'s template is "{template}", so its'
+            f' content needs "template": "{template}".',
+        )
+    if sent != template:
+        return detail(400, "Template mismatch")
+    return None
 
 
 def content_errors(content: dict[str, Any]) -> list[dict[str, Any]]:
@@ -83,8 +97,8 @@ def patch_activity(slug: str, body: dict[str, Any]) -> Response:
     if activity is None:
         return detail(404, "Activity not found")
     content, lifecycle = body["content"], body["state"]
-    if content.get("template", activity["template"]) != activity["template"]:
-        return detail(400, "Template mismatch")
+    if (refused := mismatch("activity", activity["template"], content)) is not None:
+        return refused
     with state.LOCK:
         cap = state.STATE["max_ongoing"]
         if lifecycle == "ONGOING":

@@ -28,6 +28,7 @@ from custom_components.aivi.api import (
     AiviNotFoundError,
     AiviRemovedError,
     AiviSubscriptionError,
+    AiviTemplateMismatchError,
     AiviValidationError,
     StreamCursor,
     SubscriptionState,
@@ -141,10 +142,12 @@ def test_account_answers_whatever_the_subscription(client) -> None:
 @pytest.mark.parametrize(
     ("body", "status", "detail"),
     [
+        # Content with no template is a custom template's values.
         (
             {"content": {"progress": {"style": "simple", "value": 0.5}}},
-            422,
-            [["body", "content"]],
+            400,
+            'Template mismatch: this widget\'s template is "progress", so its'
+            ' content needs "template": "progress".',
         ),
         (
             {
@@ -393,6 +396,10 @@ async def test_the_client_speaks_the_mocks_contract(base_url, mock) -> None:
         with pytest.raises(AiviNotFoundError):
             await client.push_widget("nope", laundry)
         with pytest.raises(AiviValidationError):
+            await client.push_widget(
+                "laundry", {"template": "progress", "progress": {"value": 1.4}}
+            )
+        with pytest.raises(AiviTemplateMismatchError):
             await client.push_widget("laundry", {"progress": {"value": 0.4}})
 
         cursor = StreamCursor()

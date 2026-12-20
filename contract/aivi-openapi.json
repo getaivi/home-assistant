@@ -91,7 +91,7 @@
             }
           },
           "422": {
-            "description": "`Too many ongoing activities`: starting this activity would exceed the concurrent-activity quota. Or an array of field errors: the body failed validation, or the content (with the activity's name) makes a Live Activity push larger than Apple's 4096-byte limit (`type` `payload_too_large`, at `content`).",
+            "description": "`Too many ongoing activities`: starting this activity would exceed the concurrent-activity quota. Or an array of field errors: the body failed validation, or the content (with the activity's name) makes a Live Activity push larger than Apple's 4096-byte limit (`type` `payload_too_large`, at `content`). For a custom template, `content` is the values: the template's inputs by name, with no `template`. Values the inputs refuse answer `code` `values_invalid`, with `errors` and `warnings`, each an object with `code`, `pointer` (a JSON Pointer into `content`), `offset`, `message` and `suggestion`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -103,6 +103,16 @@
                       "$ref": "#/components/schemas/HTTPValidationError"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`checker_unavailable`: values pushed to a custom template could not be checked right now. Nothing was stored; retry after the `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedErrorDetail"
                 }
               }
             }
@@ -594,7 +604,7 @@
             }
           },
           "422": {
-            "description": "`Invalid widget content`: `content` fails its template's schema. `Content exceeds the 4 KiB limit`: `content` is larger than 4 KiB as compact JSON. Or an array of field errors: the body failed validation.",
+            "description": "`Invalid widget content`: `content` fails its template's schema. `Content exceeds the 4 KiB limit`: `content` is larger than 4 KiB as compact JSON. Or an array of field errors: the body failed validation. A `schedule` error's `loc` reaches into the entry, such as `[\"body\", \"schedule\", 2, \"content\", \"value\"]`, and a schedule on a template that takes none is refused at `[\"body\", \"schedule\"]`, naming the template. For a custom template, `content` is the values: the template's inputs by name, with no `template`. Values the inputs refuse answer `code` `values_invalid`, with `errors` and `warnings`, each an object with `code`, `pointer` (a JSON Pointer into `content`), `offset`, `message` and `suggestion`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -606,6 +616,16 @@
                       "$ref": "#/components/schemas/HTTPValidationError"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`checker_unavailable`: values pushed to a custom template could not be checked right now. Nothing was stored; retry after the `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedErrorDetail"
                 }
               }
             }
@@ -953,6 +973,172 @@
           }
         }
       }
+    },
+    "/widgets/{slug}/template": {
+      "get": {
+        "tags": [
+          "Widgets"
+        ],
+        "summary": "Get widget template",
+        "description": "Returns the custom template version a widget draws: its `document` declares the `inputs` you push as `content` to `PATCH /widgets/{slug}`, and the `actions` its presses carry. This may be a draft you pinned while developing, or an older release of someone else's template. Only for a widget whose `template` is `custom`.",
+        "operationId": "get_widget_template_widgets__slug__template_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The template version the widget draws, with its template document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinnedTemplate"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`Could not validate credentials`: the `Authorization` header is missing, malformed, or the token is unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "`No active subscription was found`: the token is valid but the account has no active subscription. `code` is `subscription_inactive`, and `expired_at` says when the last subscription ended, or is `null` if there never was one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionInactiveDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`Widget not found`: no widget with that `slug` exists on your account. Or, with a `code`: `not_custom_template`, the widget uses a built-in template; `version_unavailable`, the version can't be read now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`template_removed`: the template, someone else's, was taken down.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedErrorDetail"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`rendering_disabled`: custom templates are switched off for now. Your own templates are always answered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/activities/{slug}/template": {
+      "get": {
+        "tags": [
+          "Activities"
+        ],
+        "summary": "Get activity template",
+        "description": "Returns the custom template version a Live Activity draws: its `document` declares the `inputs` you push as `content` to `PATCH /activities/{slug}`, and the `actions` its presses carry. Only for an activity whose `template` is `custom`.",
+        "operationId": "get_activity_template_activities__slug__template_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The template version the activity draws, with its template document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinnedTemplate"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`Could not validate credentials`: the `Authorization` header is missing, malformed, or the token is unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "`No active subscription was found`: the token is valid but the account has no active subscription. `code` is `subscription_inactive`, and `expired_at` says when the last subscription ended, or is `null` if there never was one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionInactiveDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`Activity not found`: no activity with that `slug` exists on your account. Or, with a `code`: `not_custom_template`, the activity uses a built-in template; `version_unavailable`, the version can't be read now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`template_removed`: the template, someone else's, was taken down.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedErrorDetail"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`rendering_disabled`: custom templates are switched off for now. Your own templates are always answered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1154,54 +1340,68 @@
         "description": "A switchboard `ButtonAction` on a Live Activity: its id, label,\nicon, color and `active` highlight; nothing else is drawn."
       },
       "ActivityContent-Input": {
-        "oneOf": [
+        "anyOf": [
           {
-            "$ref": "#/components/schemas/GenericActivityContent-Input"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GenericActivityContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/MonitorActivityContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/ProgressActivityContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteActivityContent-Input"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "template",
+              "mapping": {
+                "generic": "#/components/schemas/GenericActivityContent-Input",
+                "monitor": "#/components/schemas/MonitorActivityContent-Input",
+                "progress": "#/components/schemas/ProgressActivityContent-Input",
+                "remote": "#/components/schemas/RemoteActivityContent-Input"
+              }
+            }
           },
           {
-            "$ref": "#/components/schemas/MonitorActivityContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/ProgressActivityContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/RemoteActivityContent-Input"
+            "$ref": "#/components/schemas/CustomActivityContent"
           }
-        ],
-        "discriminator": {
-          "propertyName": "template",
-          "mapping": {
-            "generic": "#/components/schemas/GenericActivityContent-Input",
-            "monitor": "#/components/schemas/MonitorActivityContent-Input",
-            "progress": "#/components/schemas/ProgressActivityContent-Input",
-            "remote": "#/components/schemas/RemoteActivityContent-Input"
-          }
-        }
+        ]
       },
       "ActivityContent-Output": {
-        "oneOf": [
+        "anyOf": [
           {
-            "$ref": "#/components/schemas/GenericActivityContent-Output"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GenericActivityContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/MonitorActivityContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/ProgressActivityContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteActivityContent-Output"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "template",
+              "mapping": {
+                "generic": "#/components/schemas/GenericActivityContent-Output",
+                "monitor": "#/components/schemas/MonitorActivityContent-Output",
+                "progress": "#/components/schemas/ProgressActivityContent-Output",
+                "remote": "#/components/schemas/RemoteActivityContent-Output"
+              }
+            }
           },
           {
-            "$ref": "#/components/schemas/MonitorActivityContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/ProgressActivityContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/RemoteActivityContent-Output"
+            "$ref": "#/components/schemas/CustomActivityContent"
           }
-        ],
-        "discriminator": {
-          "propertyName": "template",
-          "mapping": {
-            "generic": "#/components/schemas/GenericActivityContent-Output",
-            "monitor": "#/components/schemas/MonitorActivityContent-Output",
-            "progress": "#/components/schemas/ProgressActivityContent-Output",
-            "remote": "#/components/schemas/RemoteActivityContent-Output"
-          }
-        }
+        ]
       },
       "ActivityData-Input": {
         "properties": {
@@ -1210,6 +1410,24 @@
           },
           "content": {
             "$ref": "#/components/schemas/ActivityContent-Input"
+          },
+          "stale_after": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 604800.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale After",
+            "description": "Seconds after an update at which iOS marks the Live Activity stale on its own, with no further push, unless a newer update arrives first. Kept for later updates: omit it to keep the activity's current setting, send `null` to clear it. An update that changes nothing (same `state` and `content`) pushes nothing and does not move the stale date."
+          },
+          "warnings": {
+            "title": "Warnings",
+            "description": "Custom templates only, in a response: warnings about the values just pushed, such as an input the template does not declare. Each is an object with `code`, `pointer` (a JSON Pointer into `content`), `offset`, `message` and `suggestion`. Left out for built-in templates."
           }
         },
         "type": "object",
@@ -1224,7 +1442,25 @@
           "state": {
             "$ref": "#/components/schemas/ActivityState"
           },
-          "content": {}
+          "content": {},
+          "stale_after": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 604800.0,
+                "minimum": 60.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale After",
+            "description": "Seconds after an update at which iOS marks the Live Activity stale on its own, with no further push, unless a newer update arrives first. Kept for later updates: omit it to keep the activity's current setting, send `null` to clear it. An update that changes nothing (same `state` and `content`) pushes nothing and does not move the stale date."
+          },
+          "warnings": {
+            "title": "Warnings",
+            "description": "Custom templates only, in a response: warnings about the values just pushed, such as an input the template does not declare. Each is an object with `code`, `pointer` (a JSON Pointer into `content`), `offset`, `message` and `suggestion`. Left out for built-in templates."
+          }
         },
         "type": "object",
         "required": [
@@ -1443,7 +1679,7 @@
           "template": {
             "type": "string",
             "title": "Template",
-            "description": "The template ID: which `content` shape the activity takes."
+            "description": "The template ID: which `content` shape the activity takes. `custom` for a custom template: `GET /activities/{slug}/template` returns its inputs."
           }
         },
         "type": "object",
@@ -2275,6 +2511,27 @@
         "title": "ButtonStateText",
         "description": "A button's words for its states; the same rules as\n`ToggleStateText`."
       },
+      "CodedErrorDetail": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "What went wrong."
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "What went wrong, for clients."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "CodedErrorDetail",
+        "description": "An error response with a `code`: `detail` stays human-readable,\n`code` is for clients that act on it."
+      },
       "Color": {
         "type": "string",
         "enum": [
@@ -2530,6 +2787,18 @@
         ],
         "title": "CountdownWidgetContent",
         "description": "A moment in time rendered as a self-updating countdown.\n\nOne push sets the target; the device keeps the countdown current\nwithout further pushes (garbage day, next departure, appliance done)."
+      },
+      "CustomActivityContent": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "CustomActivityContent",
+        "description": "A custom Live Activity's content: its template's inputs by name,\nwith no `template`. Checked against the inputs of the template\nversion the activity draws."
+      },
+      "CustomWidgetContent": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "CustomWidgetContent",
+        "description": "A custom widget's content: its template's inputs by name, with no\n`template`. Checked against the inputs of the template version the\nwidget draws."
       },
       "EnergyNode-Input": {
         "properties": {
@@ -3918,6 +4187,74 @@
         "title": "NoStatus",
         "description": "The account never had a subscription: every other route answers\n`402`."
       },
+      "PinnedTemplate": {
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Template Id",
+            "description": "The template's ID."
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id",
+            "description": "The version the widget or Live Activity draws."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "The template's name as your Library in the app shows it, or `null` when none is recorded."
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "The release number, such as `2.1`; `null` for a draft."
+          },
+          "released": {
+            "type": "boolean",
+            "title": "Released",
+            "description": "Whether the version is a release."
+          },
+          "hash": {
+            "type": "string",
+            "title": "Hash",
+            "description": "SHA-256 of the canonical template document, as lowercase hex."
+          },
+          "document": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Document",
+            "description": "The template document as saved. Its `inputs` say what to push as `content`; its `actions`, what a press can carry."
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_id",
+          "version_id",
+          "name",
+          "number",
+          "released",
+          "hash",
+          "document"
+        ],
+        "title": "PinnedTemplate",
+        "description": "The `200`: which version is pinned, and its template document\n(with `inputs` and `actions`)."
+      },
       "PriceEntry": {
         "properties": {
           "start": {
@@ -4966,6 +5303,30 @@
           "palette",
           "multicolor"
         ]
+      },
+      "ScheduleEntry": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When the entry applies: ISO 8601 with a `Z` or an offset, such as `2027-01-01T10:00:00Z`. Truncated to whole seconds, and served in UTC."
+          },
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "description": "A JSON Merge Patch (RFC 7396) on the state before this entry: only the fields that change. `null` removes a field and an array replaces the whole array. Every key must take effect, and it cannot change `template` or a progress bar's `style`. At most 8 levels deep, with finite numbers. `{}` is allowed."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "at",
+          "content"
+        ],
+        "title": "ScheduleEntry",
+        "description": "One future state of the widget: what changes, and when."
       },
       "Segment": {
         "properties": {
@@ -6356,126 +6717,140 @@
         ]
       },
       "WidgetContent-Input": {
-        "oneOf": [
+        "anyOf": [
           {
-            "$ref": "#/components/schemas/StatusWidgetContent-Input"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StatusWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/ProgressWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/GaugeWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/BudgetWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/BatteryWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/TrendWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/CountdownWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/ListWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/PricesWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/EnergyWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/SwitchboardWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/ShowcaseWidgetContent-Input"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteWidgetContent-Input"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "template",
+              "mapping": {
+                "battery": "#/components/schemas/BatteryWidgetContent-Input",
+                "budget": "#/components/schemas/BudgetWidgetContent-Input",
+                "countdown": "#/components/schemas/CountdownWidgetContent-Input",
+                "energy": "#/components/schemas/EnergyWidgetContent-Input",
+                "gauge": "#/components/schemas/GaugeWidgetContent-Input",
+                "list": "#/components/schemas/ListWidgetContent-Input",
+                "prices": "#/components/schemas/PricesWidgetContent-Input",
+                "progress": "#/components/schemas/ProgressWidgetContent-Input",
+                "remote": "#/components/schemas/RemoteWidgetContent-Input",
+                "showcase": "#/components/schemas/ShowcaseWidgetContent-Input",
+                "status": "#/components/schemas/StatusWidgetContent-Input",
+                "switchboard": "#/components/schemas/SwitchboardWidgetContent-Input",
+                "trend": "#/components/schemas/TrendWidgetContent-Input"
+              }
+            }
           },
           {
-            "$ref": "#/components/schemas/ProgressWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/GaugeWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/BudgetWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/BatteryWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/TrendWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/CountdownWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/ListWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/PricesWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/EnergyWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/SwitchboardWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/ShowcaseWidgetContent-Input"
-          },
-          {
-            "$ref": "#/components/schemas/RemoteWidgetContent-Input"
+            "$ref": "#/components/schemas/CustomWidgetContent"
           }
-        ],
-        "discriminator": {
-          "propertyName": "template",
-          "mapping": {
-            "battery": "#/components/schemas/BatteryWidgetContent-Input",
-            "budget": "#/components/schemas/BudgetWidgetContent-Input",
-            "countdown": "#/components/schemas/CountdownWidgetContent-Input",
-            "energy": "#/components/schemas/EnergyWidgetContent-Input",
-            "gauge": "#/components/schemas/GaugeWidgetContent-Input",
-            "list": "#/components/schemas/ListWidgetContent-Input",
-            "prices": "#/components/schemas/PricesWidgetContent-Input",
-            "progress": "#/components/schemas/ProgressWidgetContent-Input",
-            "remote": "#/components/schemas/RemoteWidgetContent-Input",
-            "showcase": "#/components/schemas/ShowcaseWidgetContent-Input",
-            "status": "#/components/schemas/StatusWidgetContent-Input",
-            "switchboard": "#/components/schemas/SwitchboardWidgetContent-Input",
-            "trend": "#/components/schemas/TrendWidgetContent-Input"
-          }
-        }
+        ]
       },
       "WidgetContent-Output": {
-        "oneOf": [
+        "anyOf": [
           {
-            "$ref": "#/components/schemas/StatusWidgetContent-Output"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StatusWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/ProgressWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/GaugeWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/BudgetWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/BatteryWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/TrendWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/CountdownWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/ListWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/PricesWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/EnergyWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/SwitchboardWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/ShowcaseWidgetContent-Output"
+              },
+              {
+                "$ref": "#/components/schemas/RemoteWidgetContent-Output"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "template",
+              "mapping": {
+                "battery": "#/components/schemas/BatteryWidgetContent-Output",
+                "budget": "#/components/schemas/BudgetWidgetContent-Output",
+                "countdown": "#/components/schemas/CountdownWidgetContent-Output",
+                "energy": "#/components/schemas/EnergyWidgetContent-Output",
+                "gauge": "#/components/schemas/GaugeWidgetContent-Output",
+                "list": "#/components/schemas/ListWidgetContent-Output",
+                "prices": "#/components/schemas/PricesWidgetContent-Output",
+                "progress": "#/components/schemas/ProgressWidgetContent-Output",
+                "remote": "#/components/schemas/RemoteWidgetContent-Output",
+                "showcase": "#/components/schemas/ShowcaseWidgetContent-Output",
+                "status": "#/components/schemas/StatusWidgetContent-Output",
+                "switchboard": "#/components/schemas/SwitchboardWidgetContent-Output",
+                "trend": "#/components/schemas/TrendWidgetContent-Output"
+              }
+            }
           },
           {
-            "$ref": "#/components/schemas/ProgressWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/GaugeWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/BudgetWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/BatteryWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/TrendWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/CountdownWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/ListWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/PricesWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/EnergyWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/SwitchboardWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/ShowcaseWidgetContent-Output"
-          },
-          {
-            "$ref": "#/components/schemas/RemoteWidgetContent-Output"
+            "$ref": "#/components/schemas/CustomWidgetContent"
           }
-        ],
-        "discriminator": {
-          "propertyName": "template",
-          "mapping": {
-            "battery": "#/components/schemas/BatteryWidgetContent-Output",
-            "budget": "#/components/schemas/BudgetWidgetContent-Output",
-            "countdown": "#/components/schemas/CountdownWidgetContent-Output",
-            "energy": "#/components/schemas/EnergyWidgetContent-Output",
-            "gauge": "#/components/schemas/GaugeWidgetContent-Output",
-            "list": "#/components/schemas/ListWidgetContent-Output",
-            "prices": "#/components/schemas/PricesWidgetContent-Output",
-            "progress": "#/components/schemas/ProgressWidgetContent-Output",
-            "remote": "#/components/schemas/RemoteWidgetContent-Output",
-            "showcase": "#/components/schemas/ShowcaseWidgetContent-Output",
-            "status": "#/components/schemas/StatusWidgetContent-Output",
-            "switchboard": "#/components/schemas/SwitchboardWidgetContent-Output",
-            "trend": "#/components/schemas/TrendWidgetContent-Output"
-          }
-        }
+        ]
       },
       "WidgetData-Input": {
         "properties": {
@@ -6494,6 +6869,51 @@
               }
             ],
             "title": "Stale After"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScheduleEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schedule",
+            "description": "The widget's future states, so it changes on time with no further requests. Each entry's `content` is a JSON Merge Patch applied on the state before it, in time order, starting from `content`, and every resulting state must pass the template's schema and fit 4 KiB. Supported by the templates `countdown`, `gauge`, `list`, `progress`, `status`; another template accepts only `null` or `[]`.\n\nAt most 48 entries and 16 KiB as compact JSON. `at` strictly increasing, at least 5 minutes apart, and at most 366 days ahead. Every entry is checked, due or not; entries already due are applied when the request arrives.\n\nLeave the field out to keep the entries still ahead, applied on top of the new `content`; one that no longer fits it is dropped. Send an array to replace them, or `null` or `[]` to clear them.\n\nIn a response: the entries still ahead, with `at` in UTC and each patch normalized as the template stores it. Left out when there are none.",
+            "examples": [
+              [
+                {
+                  "at": "2026-11-18T18:00:00+01:00",
+                  "content": {
+                    "state": {
+                      "value": "Put the paper bin out"
+                    },
+                    "value": {
+                      "value": "Tonight"
+                    }
+                  }
+                },
+                {
+                  "at": "2026-11-19T06:00:00+01:00",
+                  "content": {
+                    "state": {
+                      "value": "Paper · from 07:00"
+                    },
+                    "value": {
+                      "value": "Today"
+                    }
+                  }
+                }
+              ]
+            ]
+          },
+          "warnings": {
+            "title": "Warnings",
+            "description": "Custom templates only, in a response: warnings about the values just pushed, such as an input the template does not declare. Each is an object with `code`, `pointer` (a JSON Pointer into `content`), `offset`, `message` and `suggestion`. Left out for built-in templates."
           }
         },
         "type": "object",
@@ -6520,6 +6940,44 @@
               }
             ],
             "title": "Stale After"
+          },
+          "schedule": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleEntry"
+            },
+            "type": "array",
+            "title": "Schedule",
+            "description": "The widget's future states, so it changes on time with no further requests. Each entry's `content` is a JSON Merge Patch applied on the state before it, in time order, starting from `content`, and every resulting state must pass the template's schema and fit 4 KiB. Supported by the templates `countdown`, `gauge`, `list`, `progress`, `status`; another template accepts only `null` or `[]`.\n\nAt most 48 entries and 16 KiB as compact JSON. `at` strictly increasing, at least 5 minutes apart, and at most 366 days ahead. Every entry is checked, due or not; entries already due are applied when the request arrives.\n\nLeave the field out to keep the entries still ahead, applied on top of the new `content`; one that no longer fits it is dropped. Send an array to replace them, or `null` or `[]` to clear them.\n\nIn a response: the entries still ahead, with `at` in UTC and each patch normalized as the template stores it. Left out when there are none.",
+            "examples": [
+              [
+                {
+                  "at": "2026-11-18T18:00:00+01:00",
+                  "content": {
+                    "state": {
+                      "value": "Put the paper bin out"
+                    },
+                    "value": {
+                      "value": "Tonight"
+                    }
+                  }
+                },
+                {
+                  "at": "2026-11-19T06:00:00+01:00",
+                  "content": {
+                    "state": {
+                      "value": "Paper · from 07:00"
+                    },
+                    "value": {
+                      "value": "Today"
+                    }
+                  }
+                }
+              ]
+            ]
+          },
+          "warnings": {
+            "title": "Warnings",
+            "description": "Custom templates only, in a response: warnings about the values just pushed, such as an input the template does not declare. Each is an object with `code`, `pointer` (a JSON Pointer into `content`), `offset`, `message` and `suggestion`. Left out for built-in templates."
           }
         },
         "type": "object",
@@ -6574,7 +7032,7 @@
           "template": {
             "type": "string",
             "title": "Template",
-            "description": "The template ID: which `content` shape the widget takes."
+            "description": "The template ID: which `content` shape the widget takes. `custom` for a custom template: `GET /widgets/{slug}/template` returns its inputs."
           }
         },
         "type": "object",
