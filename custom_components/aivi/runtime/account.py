@@ -32,7 +32,14 @@ from ..const import (
     SUBENTRY_ACTIVITY,
 )
 from ..custom import CONF_CUSTOM, CustomRecord, is_custom, record_of, template_for
-from ..custom.pins import Pins, Unreadable, UnreadableError, async_record, migrate
+from ..custom.pins import (
+    KEEPS_RUNNING,
+    Pins,
+    Unreadable,
+    UnreadableError,
+    async_record,
+    migrate,
+)
 from ..engine import Blocker
 from ..inputs import AccountInputs, account_inputs
 from ..push import PushManager, PushStatus
@@ -492,17 +499,10 @@ class AiviRuntime:
         until the panel saves it for the new version. A version that
         can't be read because Aivi can't be asked changes nothing."""
         record = record_of(binding.data)
-        # Aivi can't be asked, has no such call (an older one, or one
-        # rolled back), holds the version back for a while, or the
-        # resource is gone (its removal is handled as for any widget): the
-        # binding runs as it is.
-        unasked = (
-            Unreadable.CANNOT_CONNECT,
-            Unreadable.UNSUPPORTED,
-            Unreadable.UNAVAILABLE,
-            Unreadable.GONE,
-        )
-        if record is None or moved in unasked:
+        # Aivi can't be asked, has no such call, holds the version back
+        # for a while, or the resource is gone: the binding runs as it is
+        # (the table at ``pins.KEEPS_RUNNING``).
+        if record is None or (isinstance(moved, Unreadable) and moved in KEEPS_RUNNING):
             return
         if isinstance(moved, CustomRecord) and record.same_version(moved):
             return

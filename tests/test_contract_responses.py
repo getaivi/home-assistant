@@ -26,6 +26,7 @@ from custom_components.aivi.api import (
     PinnedTemplate,
     WidgetInfo,
 )
+from custom_components.aivi.custom.pins import KEEPS_RUNNING, Unreadable, async_pins
 from helpers import OPENAPI, api_request
 
 BASE = "https://api.example.test"
@@ -233,6 +234,54 @@ async def test_documented_pinned_template_errors_parse(
         await _client(hass).get_pinned_template("widget", "plant")
     assert type(err.value) is error
     assert getattr(err.value, "code", None) == code
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "reason", "runs"),
+    [
+        (
+            404,
+            {"detail": "Not a custom template", "code": "not_custom_template"},
+            Unreadable.NOT_CUSTOM,
+            False,
+        ),
+        (
+            404,
+            {"detail": "Unavailable", "code": "version_unavailable"},
+            Unreadable.UNAVAILABLE,
+            True,
+        ),
+        (
+            503,
+            {"detail": "Switched off", "code": "rendering_disabled"},
+            Unreadable.UNAVAILABLE,
+            True,
+        ),
+        (
+            410,
+            {"detail": "Taken down", "code": "template_removed"},
+            Unreadable.REMOVED,
+            False,
+        ),
+        (404, {"detail": "Not Found"}, Unreadable.UNSUPPORTED, True),
+        (404, {"detail": "Widget not found"}, Unreadable.GONE, True),
+        (503, {"detail": "Down", "code": "other"}, Unreadable.CANNOT_CONNECT, True),
+        (None, None, Unreadable.CANNOT_CONNECT, True),
+    ],
+)
+async def test_each_refusal_of_a_pinned_template(
+    hass, aioclient_mock, status, body, reason, runs
+) -> None:
+    """The table at ``pins.KEEPS_RUNNING``: what the panel says for each
+    answer, and whether a stored binding keeps running."""
+    url = f"{BASE}/widgets/plant/template"
+    if status is None:
+        aioclient_mock.get(url, exc=TimeoutError())
+    else:
+        assert_documented("get", "/widgets/plant/template", status, body)
+        aioclient_mock.get(url, status=status, json=body)
+    assert await async_pins(_client(hass), "widget", ["plant"]) == {"plant": reason}
+    assert (reason in KEEPS_RUNNING) is runs
 
 
 VALUES_INVALID = {

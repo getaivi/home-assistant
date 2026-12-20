@@ -32,6 +32,7 @@ from custom_components.aivi.const import (
 )
 from custom_components.aivi.custom import CustomRecord, record_of
 from custom_components.aivi.logbook import describe_press
+from custom_components.aivi.push import ANSWER_DELAY_SECONDS, BUTTON_WAIT_SECONDS
 from custom_components.aivi.runtime.account import PIN_CHECK_INTERVAL
 from custom_components.aivi.runtime.issues import issue_id
 from helpers import (
@@ -422,8 +423,10 @@ async def test_a_press_is_delivered_as_an_event_and_answered(
     assert record.outcome.value == "delivered"
     assert record.details["label"] == "water"
 
-    # The phone waits for an answer: the same values go again.
-    await advance(hass, 3)
+    # The phone waits for an answer: the same values go again, before it
+    # gives up on a button.
+    assert ANSWER_DELAY_SECONDS < BUTTON_WAIT_SECONDS
+    await advance(hass, BUTTON_WAIT_SECONDS - 1)
     assert len(fake_client.pushes) == pushes + 1
     assert fake_client.last_push == ("plant", {"moisture": 62})
 

@@ -51,6 +51,36 @@ class Unreadable(StrEnum):
     CANNOT_CONNECT = "cannot_connect"
 
 
+#: What a stored binding does when its resource's version can't be read:
+#: it runs on the version it stores, or it stops until the panel saves it
+#: again (a resource that moved to a version its bindings don't fit stops
+#: too). The answers to ``GET /{widgets,activities}/{slug}/template`` and
+#: the reason the panel shows for each:
+#:
+#: ======================================  ==============  ============
+#: Answer                                  Reason          A binding
+#: ======================================  ==============  ============
+#: 404 ``not_custom_template``             not_custom      stops
+#: 404 ``version_unavailable``             unavailable     runs
+#: 503 ``rendering_disabled``              unavailable     runs
+#: 410 ``template_removed``                removed         stops
+#: 404 ``{"detail": "Not Found"}``         unsupported     runs
+#: other 404 (no such widget or activity)  gone            runs
+#: unreachable, any other 503              cannot_connect  runs
+#: ======================================  ==============  ============
+#:
+#: A gone resource's removal is handled as for any widget; an Aivi API
+#: without the call is an older one, or one rolled back.
+KEEPS_RUNNING: Final = frozenset(
+    {
+        Unreadable.CANNOT_CONNECT,
+        Unreadable.UNSUPPORTED,
+        Unreadable.UNAVAILABLE,
+        Unreadable.GONE,
+    }
+)
+
+
 class UnreadableError(Exception):
     def __init__(self, reason: Unreadable) -> None:
         super().__init__(reason.value)

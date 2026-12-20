@@ -1,9 +1,8 @@
 """Custom templates: ``GET /widgets/{slug}/template`` and
 ``GET /activities/{slug}/template`` (the version a widget or Live Activity
-draws), and the pushes of values to one. The vendored OpenAPI document
-doesn't describe these yet (``contract/custom-templates.md`` does), so
-they are answered here, outside the schema check, and the values are
-checked against the template's own ``inputs``.
+draws), and the pushes of values to one. The requests and answers are held
+to the schema like every other route's; the values are checked here
+against the template's own ``inputs``, which the schema can't know.
 
 The documents in ``templates/`` are Discover templates (Car Charging,
 Parcels, and the deeply nested Medication, Departures and Match) cut down
@@ -22,8 +21,13 @@ from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator
+from werkzeug.wrappers import Response
 
-ROUTE = re.compile(r"^/(widgets|activities)/([^/]+)(/template)?$")
+from . import state
+from .pushes import record
+from .responses import detail, json_response
+
+ROUTE = re.compile(r"^/(widgets|activities)/([^/]+)/template$")
 TEMPLATES = Path(__file__).parent / "templates"
 
 #: (collection, slug) -> (the template's name, its version, its document).
@@ -43,6 +47,83 @@ REFUSALS: dict[str, tuple[int, str]] = {
     "rendering_disabled": (503, "Custom templates are switched off for now."),
     "not_custom_template": (404, "This widget doesn't use a custom template."),
 }
+
+
+def _listed(collection: str, slug: str) -> dict[str, str] | None:
+    listed = state.widgets() if collection == "widgets" else state.activities()
+    return next((item for item in listed if item["slug"] == slug), None)
+
+
+def is_custom(collection: str, slug: str) -> bool:
+    """Whether ``slug`` is listed with ``"template": "custom"``."""
+    item = _listed(collection, slug)
+    return item is not None and item["template"] == "custom"
+
+
+def pinned(collection: str, slug: str) -> Response:
+    """``GET /{collection}/{slug}/template``: the version ``slug`` draws,
+    or the refusal ``POST /admin/templates`` set for it."""
+    if _listed(collection, slug) is None:
+        noun = "Widget" if collection == "widgets" else "Activity"
+        return detail(404, f"{noun} not found")
+    with state.LOCK:
+        switches = dict(state.TEMPLATES.get((collection, slug), {}))
+    code = switches.get("refuse")
+    body = pinned_body(
+        collection,
+        slug,
+        revision=switches.get("revision", 0),
+        draft=switches.get("draft", False),
+    )
+    if body is None:
+        code = "not_custom_template"
+    if code is not None:
+        status, text = REFUSALS[code]
+        return json_response(status, {"detail": text, "code": code})
+    return json_response(200, body)
+
+
+def patch_custom(collection: str, slug: str, body: dict[str, Any]) -> Response:
+    """``PATCH`` of a custom widget or Live Activity: its values, checked
+    against the inputs of the version it draws."""
+    content = body["content"]
+    if "template" in content:
+        noun = "widget" if collection == "widgets" else "activity"
+        return detail(
+            400,
+            f"Template mismatch: this {noun} draws a custom template, so its"
+            ' content is its inputs, with no "template".',
+        )
+    values = {k: v for k, v in content.items() if k != "tap_url"}
+    if errors := values_errors(collection, slug, values):
+        # Aivi's detail names no value; this one does, for the status page.
+        named = "; ".join(f"{e['pointer'] or '/'}: {e['message']}" for e in errors)
+        return json_response(
+            422,
+            {
+                "detail": f"The values don't match the template's inputs: {named}",
+                "code": "values_invalid",
+                "errors": errors,
+                "warnings": [],
+            },
+        )
+    if collection == "widgets":
+        extra = {}
+        with state.LOCK:
+            if "stale_after" in body:
+                state.STALE_AFTER[slug] = body["stale_after"]
+                extra["stale_after"] = body["stale_after"]
+            stale_after = state.STALE_AFTER.get(slug)
+        record(slug, content, **extra)
+        return json_response(200, {"content": content, "stale_after": stale_after})
+    lifecycle = body["state"]
+    with state.LOCK:
+        if lifecycle == "ONGOING":
+            state.ONGOING.setdefault(slug, str(uuid.uuid4()))
+        else:
+            state.ONGOING.pop(slug, None)
+    record(f"{slug} (activity) · {lifecycle}", content, activity=slug)
+    return json_response(200, {"state": lifecycle, "content": content})
 
 
 @cache

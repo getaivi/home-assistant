@@ -178,13 +178,19 @@ class Delivery:
 #: burst a scene or a light group sends into one push.
 URGENT_DELAY_SECONDS: Final = 0.5
 
-#: How long a pending confirmation (``expect``) stays armed: the phone
-#: waits 15 s for a toggle's answer.
-CONFIRM_WINDOW_SECONDS: Final = 15.0
+#: How long the phone waits for the push that answers a press, built-in
+#: or custom template alike: every press is answered with one, even of
+#: the same content. Neither is in the Aivi API's schema.
+BUTTON_WAIT_SECONDS: Final = 5.0
+TOGGLE_WAIT_SECONDS: Final = 15.0
+
+#: How long a pending confirmation (``expect``) stays armed: as long as
+#: the phone waits for a toggle's answer.
+CONFIRM_WINDOW_SECONDS: Final = TOGGLE_WAIT_SECONDS
 
 #: How soon a press on a custom template is answered: long enough for an
 #: automation on the press to change what the values read, well inside
-#: the 5 s the phone waits for a button.
+#: the ``BUTTON_WAIT_SECONDS`` the phone waits for a button.
 ANSWER_DELAY_SECONDS: Final = 2.0
 
 

@@ -59,8 +59,9 @@ def command(body: dict[str, Any]) -> Response:
         "expires_at": timestamp(now + EVENT_TTL),
         "data": body,
     }
-    # A custom template's press carries the control's own data
-    # (contract/custom-templates.md), which the public schema doesn't have.
+    # A custom template's press also carries the control's own data, as
+    # the template computed it; the event schema doesn't describe it yet
+    # (its ``data`` takes no other keys), so the rest is checked without.
     custom = any(
         item["slug"] == slug and item["template"] == "custom"
         for item in (state.activities() if kind == "activity" else state.widgets())

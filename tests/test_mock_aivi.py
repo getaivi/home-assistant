@@ -515,9 +515,9 @@ def test_an_activity_press_is_held_to_the_documented_activity_event(
 async def test_custom_templates_speak_the_integrations_contract(
     base_url, mock, client
 ) -> None:
-    """The custom widgets and activity (contract/custom-templates.md): the
-    version they pin, refusals set through /admin/templates, and pushes of
-    values checked against the template's inputs."""
+    """The custom widgets and activity: the version they pin, refusals
+    set through /admin/templates, and pushes of values checked against the
+    template's inputs, all held to the schema."""
     async with aiohttp.ClientSession() as session:
         aivi = AiohttpAiviClient(session, base_url, "dev")
         ev = await aivi.get_pinned_template("widget", "ev")
@@ -553,6 +553,13 @@ async def test_custom_templates_speak_the_integrations_contract(
             await aivi.push_widget("parcels", state)
         assert refused.value.code == "values_invalid"
         assert "/parcels/0" in str(refused.value)
+        assert _json(client.get("/refusals.json"))[0]["request"] == (
+            "PATCH /widgets/parcels"
+        )
+        with pytest.raises(AiviTemplateMismatchError):
+            await aivi.push_widget(
+                "parcels", {"template": "status", "state": {"value": "x"}}
+            )
 
         activity = next(
             iter(mock.pinned.document("car-charging-activity")["scenarios"].values())
