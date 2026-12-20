@@ -1,9 +1,9 @@
 """Custom templates: ``GET /widgets/{slug}/template`` and
 ``GET /activities/{slug}/template`` (the version a widget or Live Activity
-draws), and the pushes of values to one. Aivi keeps these out of its
-OpenAPI document until custom templates launch (``contract/
-custom-templates.md``), so they are answered here, outside the schema
-check, and the values are checked against the template's own ``inputs``.
+draws), and the pushes of values to one. The vendored OpenAPI document
+doesn't describe these yet (``contract/custom-templates.md`` does), so
+they are answered here, outside the schema check, and the values are
+checked against the template's own ``inputs``.
 
 The documents in ``templates/`` are Discover templates (Car Charging,
 Parcels, and the deeply nested Medication, Departures and Match) cut down
