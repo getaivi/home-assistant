@@ -318,6 +318,9 @@ def widget_subentry(
 
 
 async def advance(hass: HomeAssistant, seconds: float) -> None:
+    # Let pending events schedule their timers first: older Home Assistant
+    # runs state-change listeners in a later loop iteration.
+    await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
     await hass.async_block_till_done()
 
