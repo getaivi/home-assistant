@@ -1,7 +1,7 @@
-// Every shipped translation against en.json: no key English lacks, the
-// same placeholders, plural keys in the language's own CLDR categories,
-// and nothing Home Assistant's ICU parser would misread. A key a
-// translation leaves out falls back to English, so gaps are allowed.
+// Every shipped translation against en.json: every key English has and
+// none it lacks, the same placeholders, plural keys in the language's own
+// CLDR categories, and nothing Home Assistant's ICU parser would misread.
+// A key left out would fall back to English, so none may be.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -49,6 +49,20 @@ describe.each(languages)("%s", (lang) => {
       return plural === null || !(`${plural[1]}-other` in en);
     });
     expect(unknown).toEqual([]);
+  });
+
+  it("has every key English has, plural forms it doesn't use aside", () => {
+    const missing = Object.keys(en).filter((key) => {
+      if (key in translated) return false;
+      const plural = PLURAL.exec(key);
+      // en's one/other pair: a language without "one" (ja) uses other alone.
+      const unused =
+        plural !== null &&
+        `${plural[1]}-other` in en &&
+        !categories.has(plural[2] as Intl.LDMLPluralRule);
+      return !unused;
+    });
+    expect(missing).toEqual([]);
   });
 
   it("keeps each string's placeholders", () => {

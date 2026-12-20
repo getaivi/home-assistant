@@ -103,6 +103,10 @@
       "title": "Troppe Attività Live in corso per \"{name}\"",
       "description": "Aivi non ha avviato l'Attività Live \"{name}\" ({slug}) perché l'account ha già il numero massimo di Attività Live in corso consentite. Terminane un'altra; il prossimo aggiornamento riproverà."
     },
+    "custom_inputs_needed": {
+      "title": "\"{name}\" va configurato di nuovo",
+      "description": "Il template di \"{name}\" ({slug}) ha una nuova versione nell'app Aivi che richiede input che Home Assistant non gli fornisce, quindi non viene inviato niente. Apri \"{name}\" nel pannello Aivi, compila i nuovi input e salva. Gli aggiornamenti riprendono allora."
+    },
     "subscription_inactive": {
       "title": "L'abbonamento Aivi non è attivo",
       "fix_flow": {
@@ -269,7 +273,14 @@
       "subscription-inactive-some-one": "L'abbonamento Aivi di {names} non è attivo. I suoi widget e le sue Attività Live sono in pausa finché non viene rinnovato. Tutto ciò che hai configurato viene conservato.",
       "subscription-inactive-some-other": "Gli abbonamenti Aivi di {names} non sono attivi. I loro widget e le loro Attività Live sono in pausa finché non vengono rinnovati. Tutto ciò che hai configurato viene conservato.",
       "paused-mark": "In pausa",
-      "account-ended": "Abbonamento scaduto il {date}"
+      "account-ended": "Abbonamento scaduto il {date}",
+      "custom-stale": "Il suo template ha una nuova versione che richiede input che qui non vengono alimentati. Non viene inviato niente finché non modifichi la configurazione e salvi.",
+      "custom-unsupported": "Questo server Aivi non può ancora passare template personalizzati a Home Assistant.",
+      "custom-cannot_connect": "Impossibile leggere il suo template da Aivi. Aggiorna per riprovare.",
+      "custom-not_custom": "Non usa più un template personalizzato. Aggiorna per vedere cosa usa ora.",
+      "custom-gone": "Non è più in Aivi. Aggiorna per rinnovare l'elenco.",
+      "custom-removed": "Il suo template è stato rimosso da Aivi. Scegline un altro nell'app Aivi.",
+      "custom-unavailable": "Per ora Aivi trattiene il suo template. Riprova più tardi."
     },
     "editor": {
       "activity-chip": "Attività Live",
@@ -286,7 +297,15 @@
       "leave-title": "Scartare le modifiche?",
       "leave-body": "Le modifiche a {name} non verranno salvate.",
       "leave-keep": "Continua a modificare",
-      "leave-discard": "Scarta"
+      "leave-discard": "Scarta",
+      "custom-loading": "Lettura del template da Aivi…",
+      "custom-offline": "Aivi non è raggiungibile, quindi questa è l'ultima versione che hai salvato. Potrebbe non essere quella che il widget usa ora.",
+      "custom-unsupported": "Questo server Aivi non può ancora passare template personalizzati a Home Assistant.",
+      "custom-cannot_connect": "Impossibile leggere il suo template da Aivi. Riprova tra un momento.",
+      "custom-not_custom": "Non usa più un template personalizzato. Torna indietro e aggiorna per vedere cosa usa ora.",
+      "custom-gone": "Non è più in Aivi. Torna indietro e aggiorna l'elenco.",
+      "custom-removed": "Il suo template è stato rimosso da Aivi. Scegline un altro nell'app Aivi per completare la configurazione.",
+      "custom-unavailable": "Per ora Aivi trattiene il suo template. Riprova più tardi."
     },
     "presses": {
       "count": "×{count}",
@@ -297,7 +316,8 @@
       "outcome-expired": "Scaduta",
       "outcome-not_bound": "Non gestita",
       "outcome-ignored": "Ignorata",
-      "outcome-failed": "Non riuscita"
+      "outcome-failed": "Non riuscita",
+      "outcome-delivered": "Inviata come evento"
     },
     "recent": {
       "title": "Registro",
@@ -1008,6 +1028,12 @@
       "remote": {
         "label": "Telecomando",
         "hint": "Un'immagine dell'oggetto, una lettura e pulsanti da premere"
+      },
+      "custom": {
+        "label": "Personalizzato",
+        "hint": "Un template creato nell'app Aivi",
+        "version": "{name} v{number}",
+        "version-only": "Personalizzato v{number}"
       }
     },
     "field-label": {
@@ -1194,7 +1220,8 @@
       "stale-never": "Mai",
       "throttle-label": "Aggiorna al massimo ogni",
       "throttle-hint": "iOS consente a un'Attività Live circa 240 aggiornamenti. Le modifiche intermedie vengono trattenute e l'ultima parte allo scadere del tempo; avvio e fine non vengono mai ritardati.",
-      "throttle-off": "A ogni modifica (nessun limite)"
+      "throttle-off": "A ogni modifica (nessun limite)",
+      "stale-hint-custom": "Quando i valori restano senza aggiornamenti per questo tempo, il template li mostra come obsoleti, come lo ha progettato il suo autore."
     },
     "duration": {
       "seconds-one": "{count} secondo",
@@ -1480,6 +1507,17 @@
       "minutes-many": "ogni {count} minuti",
       "hours-many": "ogni {count} ore",
       "days-many": "ogni {count} giorni"
+    },
+    "custom-input": {
+      "mode-label": "Come viene alimentato {field}",
+      "mode-properties": "Per proprietà",
+      "mode-items": "Elemento per elemento",
+      "item": "Elemento",
+      "item-add": "Aggiungi {item}",
+      "items-label": "Gli elementi di {field}",
+      "properties-label": "Le proprietà di {field}",
+      "value-hint-object": "Un oggetto JSON, scritto qui o fornito per intero da un attributo o un modello.",
+      "value-hint-array": "Un elenco JSON, scritto qui o fornito per intero da un attributo o un modello."
     }
   },
   "entity": {

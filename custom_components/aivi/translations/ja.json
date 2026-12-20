@@ -103,6 +103,10 @@
       "title": "「{name}」：進行中のライブアクティビティが多すぎます",
       "description": "このアカウントで進行中のライブアクティビティがすでに上限に達しているため、Aivi はライブアクティビティ「{name}」（{slug}）を開始しませんでした。ほかのライブアクティビティを終了してください。次の更新時に再試行されます。"
     },
+    "custom_inputs_needed": {
+      "title": "「{name}」を再度セットアップする必要があります",
+      "description": "「{name}」({slug}) のテンプレートに Aivi アプリで新しいバージョンがあり、Home Assistant が配信していない入力を必要としているため、何も送信されません。Aivi パネルで「{name}」を開き、新しい入力を入力して保存してください。その後、更新が再開されます。"
+    },
     "subscription_inactive": {
       "title": "Aivi のサブスクリプションが有効ではありません",
       "fix_flow": {
@@ -264,7 +268,14 @@
       "results-other": "{count} 件を表示中",
       "subscription-inactive-some-other": "{names} の Aivi サブスクリプションが有効ではありません。更新されるまで、そのウィジェットとライブアクティビティは一時停止します。セットアップした内容はすべて保持されます。",
       "paused-mark": "一時停止中",
-      "account-ended": "サブスクリプション終了：{date}"
+      "account-ended": "サブスクリプション終了：{date}",
+      "custom-stale": "テンプレートに新しいバージョンがあり、ここでは配信されていない入力が必要です。編集して保存するまで何も送信されません。",
+      "custom-unsupported": "この Aivi サーバーは、まだカスタムテンプレートを Home Assistant に渡せません。",
+      "custom-cannot_connect": "Aivi からテンプレートを読み取れませんでした。更新してもう一度お試しください。",
+      "custom-not_custom": "カスタムテンプレートを使わなくなりました。更新して現在の内容を確認してください。",
+      "custom-gone": "Aivi から削除されています。更新して一覧を最新にしてください。",
+      "custom-removed": "テンプレートは Aivi によって公開停止されました。Aivi アプリで別のテンプレートを選んでください。",
+      "custom-unavailable": "Aivi が現在このテンプレートを保留しています。後でもう一度お試しください。"
     },
     "editor": {
       "activity-chip": "ライブアクティビティ",
@@ -281,7 +292,15 @@
       "leave-title": "変更を破棄しますか？",
       "leave-body": "{name} への変更は保存されません。",
       "leave-keep": "編集を続ける",
-      "leave-discard": "破棄"
+      "leave-discard": "破棄",
+      "custom-loading": "Aivi からテンプレートを読み取っています…",
+      "custom-offline": "Aivi に接続できないため、最後に保存したバージョンを表示しています。ウィジェットが現在使っているバージョンとは異なる場合があります。",
+      "custom-unsupported": "この Aivi サーバーは、まだカスタムテンプレートを Home Assistant に渡せません。",
+      "custom-cannot_connect": "Aivi からテンプレートを読み取れませんでした。少し待ってからもう一度お試しください。",
+      "custom-not_custom": "カスタムテンプレートを使わなくなりました。戻って更新し、現在の内容を確認してください。",
+      "custom-gone": "Aivi から削除されています。戻って一覧を更新してください。",
+      "custom-removed": "テンプレートは Aivi によって公開停止されました。セットアップするには、Aivi アプリで別のテンプレートを選んでください。",
+      "custom-unavailable": "Aivi が現在このテンプレートを保留しています。後でもう一度お試しください。"
     },
     "presses": {
       "count": "×{count}",
@@ -292,7 +311,8 @@
       "outcome-expired": "期限切れ",
       "outcome-not_bound": "未処理",
       "outcome-ignored": "無視",
-      "outcome-failed": "失敗"
+      "outcome-failed": "失敗",
+      "outcome-delivered": "イベントとして送信"
     },
     "recent": {
       "title": "ログ",
@@ -991,6 +1011,12 @@
       "remote": {
         "label": "リモコン",
         "hint": "対象の画像、読み取り値、押せるボタン"
+      },
+      "custom": {
+        "label": "カスタム",
+        "hint": "Aivi アプリで作成したテンプレート",
+        "version": "{name} v{number}",
+        "version-only": "カスタム v{number}"
       }
     },
     "field-label": {
@@ -1177,7 +1203,8 @@
       "stale-never": "しない",
       "throttle-label": "更新の最短間隔",
       "throttle-hint": "iOS では、1 つのライブアクティビティにつき約 240 回の更新が許可されています。その間の変更は保留され、時間になると最新の内容が送信されます。開始と終了が遅れることはありません。",
-      "throttle-off": "変更のたびに（制限なし）"
+      "throttle-off": "変更のたびに（制限なし）",
+      "stale-hint-custom": "更新がないまま値がこの時間を過ぎると、テンプレートは作者が設計したとおりに値を古いものとして表示します。"
     },
     "duration": {
       "seconds-other": "{count} 秒",
@@ -1446,6 +1473,17 @@
       "minutes-other": "{count} 分ごと",
       "hours-other": "{count} 時間ごと",
       "days-other": "{count} 日ごと"
+    },
+    "custom-input": {
+      "mode-label": "{field} の配信方法",
+      "mode-properties": "プロパティごと",
+      "mode-items": "項目ごと",
+      "item": "項目",
+      "item-add": "{item}を追加",
+      "items-label": "{field} の項目",
+      "properties-label": "{field} のプロパティ",
+      "value-hint-object": "1 つの JSON オブジェクト。ここに入力するか、属性またはテンプレートで丸ごと指定します。",
+      "value-hint-array": "1 つの JSON リスト。ここに入力するか、属性またはテンプレートで丸ごと指定します。"
     }
   },
   "entity": {

@@ -103,6 +103,10 @@
       "title": "Muitas Atividades ao Vivo em andamento para \"{name}\"",
       "description": "O Aivi não iniciou a Atividade ao Vivo \"{name}\" ({slug}) porque a conta já tem o máximo de Atividades ao Vivo em andamento que ela permite. Encerre outra; a próxima atualização tenta de novo."
     },
+    "custom_inputs_needed": {
+      "title": "\"{name}\" precisa ser configurado de novo",
+      "description": "O modelo de \"{name}\" ({slug}) tem uma nova versão no app Aivi que precisa de entradas que o Home Assistant não está fornecendo, então nada é enviado. Abra \"{name}\" no painel Aivi, preencha as novas entradas e salve. As atualizações voltam em seguida."
+    },
     "subscription_inactive": {
       "title": "A assinatura do Aivi não está ativa",
       "fix_flow": {
@@ -269,7 +273,14 @@
       "subscription-inactive-some-one": "A assinatura do Aivi de {names} não está ativa. Os widgets e as Atividades ao Vivo dela estão pausados até a renovação. Tudo o que você configurou é mantido.",
       "subscription-inactive-some-other": "As assinaturas do Aivi de {names} não estão ativas. Os widgets e as Atividades ao Vivo delas estão pausados até a renovação. Tudo o que você configurou é mantido.",
       "paused-mark": "Pausada",
-      "account-ended": "Assinatura encerrada em {date}"
+      "account-ended": "Assinatura encerrada em {date}",
+      "custom-stale": "O modelo tem uma nova versão que precisa de entradas que não são alimentadas aqui. Nada é enviado até você editar a configuração e salvar.",
+      "custom-unsupported": "Este servidor Aivi ainda não consegue passar modelos personalizados para o Home Assistant.",
+      "custom-cannot_connect": "Não foi possível ler o modelo no Aivi. Atualize para tentar de novo.",
+      "custom-not_custom": "Não usa mais um modelo personalizado. Atualize para ver o que usa agora.",
+      "custom-gone": "Não está mais no Aivi. Atualize para renovar a lista.",
+      "custom-removed": "O modelo foi retirado pelo Aivi. Escolha outro no app Aivi.",
+      "custom-unavailable": "O Aivi está segurando o modelo por enquanto. Tente de novo mais tarde."
     },
     "editor": {
       "activity-chip": "Atividade ao Vivo",
@@ -286,7 +297,15 @@
       "leave-title": "Descartar suas alterações?",
       "leave-body": "O que você alterou em {name} não será salvo.",
       "leave-keep": "Continuar editando",
-      "leave-discard": "Descartar"
+      "leave-discard": "Descartar",
+      "custom-loading": "Lendo o modelo no Aivi…",
+      "custom-offline": "Não foi possível acessar o Aivi, então esta é a versão que você salvou por último. Talvez não seja a que o widget usa agora.",
+      "custom-unsupported": "Este servidor Aivi ainda não consegue passar modelos personalizados para o Home Assistant.",
+      "custom-cannot_connect": "Não foi possível ler o modelo no Aivi. Tente de novo em instantes.",
+      "custom-not_custom": "Não usa mais um modelo personalizado. Volte e atualize para ver o que usa agora.",
+      "custom-gone": "Não está mais no Aivi. Volte e atualize a lista.",
+      "custom-removed": "O modelo foi retirado pelo Aivi. Escolha outro no app Aivi para continuar a configuração.",
+      "custom-unavailable": "O Aivi está segurando o modelo por enquanto. Tente de novo mais tarde."
     },
     "presses": {
       "count": "×{count}",
@@ -297,7 +316,8 @@
       "outcome-expired": "Expirado",
       "outcome-not_bound": "Não tratado",
       "outcome-ignored": "Ignorado",
-      "outcome-failed": "Falhou"
+      "outcome-failed": "Falhou",
+      "outcome-delivered": "Enviado como evento"
     },
     "recent": {
       "title": "Registro",
@@ -1008,6 +1028,12 @@
       "remote": {
         "label": "Controle",
         "hint": "Uma imagem da coisa, uma leitura e botões para tocar"
+      },
+      "custom": {
+        "label": "Personalizado",
+        "hint": "Um modelo criado no app Aivi",
+        "version": "{name} v{number}",
+        "version-only": "Personalizado v{number}"
       }
     },
     "field-label": {
@@ -1194,7 +1220,8 @@
       "stale-never": "Nunca",
       "throttle-label": "Atualizar no máximo a cada",
       "throttle-hint": "O iOS permite cerca de 240 atualizações por Atividade ao Vivo. As mudanças nesse intervalo ficam retidas e a mais recente é enviada quando o tempo acaba; o início e o fim nunca são atrasados.",
-      "throttle-off": "A cada mudança (sem limite)"
+      "throttle-off": "A cada mudança (sem limite)",
+      "stale-hint-custom": "Quando os valores ficam esse tempo sem atualização, o modelo os mostra como desatualizados, do jeito que o autor planejou."
     },
     "duration": {
       "seconds-one": "{count} segundo",
@@ -1480,6 +1507,17 @@
       "minutes-many": "a cada {count} minutos",
       "hours-many": "a cada {count} horas",
       "days-many": "a cada {count} dias"
+    },
+    "custom-input": {
+      "mode-label": "Como {field} é alimentado",
+      "mode-properties": "Por propriedade",
+      "mode-items": "Item por item",
+      "item": "Item",
+      "item-add": "Adicionar {item}",
+      "items-label": "Os itens de {field}",
+      "properties-label": "As propriedades de {field}",
+      "value-hint-object": "Um objeto JSON, digitado aqui ou fornecido inteiro por um atributo ou um template.",
+      "value-hint-array": "Uma lista JSON, digitada aqui ou fornecida inteira por um atributo ou um template."
     }
   },
   "entity": {
