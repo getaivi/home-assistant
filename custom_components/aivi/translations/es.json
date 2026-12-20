@@ -103,6 +103,10 @@
       "title": "Demasiadas actividades en directo en curso para \"{name}\"",
       "description": "Aivi no inició la actividad en directo \"{name}\" ({slug}) porque la cuenta ya tiene todas las actividades en directo en curso que permite. Finaliza otra; la próxima actualización lo volverá a intentar."
     },
+    "custom_inputs_needed": {
+      "title": "Hay que volver a configurar \"{name}\"",
+      "description": "La plantilla de \"{name}\" ({slug}) tiene una nueva versión en la app Aivi que necesita entradas que Home Assistant no le está dando, así que no se envía nada. Abre \"{name}\" en el panel de Aivi, rellena las nuevas entradas y guarda. Entonces se reanudan las actualizaciones."
+    },
     "subscription_inactive": {
       "title": "La suscripción de Aivi no está activa",
       "fix_flow": {
@@ -269,7 +273,14 @@
       "subscription-inactive-some-one": "La suscripción de Aivi de {names} no está activa. Sus widgets y actividades en directo están en pausa hasta que se renueve. Todo lo que configuraste se conserva.",
       "subscription-inactive-some-other": "Las suscripciones de Aivi de {names} no están activas. Sus widgets y actividades en directo están en pausa hasta que se renueven. Todo lo que configuraste se conserva.",
       "paused-mark": "En pausa",
-      "account-ended": "Suscripción terminada el {date}"
+      "account-ended": "Suscripción terminada el {date}",
+      "custom-stale": "Su plantilla tiene una nueva versión que necesita entradas que aquí no se alimentan. No se envía nada hasta que edites la configuración y guardes.",
+      "custom-unsupported": "Este servidor de Aivi aún no puede pasar plantillas personalizadas a Home Assistant.",
+      "custom-cannot_connect": "No se pudo leer su plantilla desde Aivi. Actualiza para intentarlo de nuevo.",
+      "custom-not_custom": "Ya no usa una plantilla personalizada. Actualiza para ver qué usa ahora.",
+      "custom-gone": "Ya no está en Aivi. Actualiza para renovar la lista.",
+      "custom-removed": "Aivi retiró su plantilla. Elige otra en la app Aivi.",
+      "custom-unavailable": "Aivi retiene su plantilla por ahora. Inténtalo más tarde."
     },
     "editor": {
       "activity-chip": "Actividad en directo",
@@ -286,7 +297,15 @@
       "leave-title": "¿Descartar los cambios?",
       "leave-body": "Lo que cambiaste en {name} no se guardará.",
       "leave-keep": "Seguir editando",
-      "leave-discard": "Descartar"
+      "leave-discard": "Descartar",
+      "custom-loading": "Leyendo la plantilla desde Aivi…",
+      "custom-offline": "No se puede conectar con Aivi, así que esta es la versión que guardaste por última vez. Puede que el widget ya use otra.",
+      "custom-unsupported": "Este servidor de Aivi aún no puede pasar plantillas personalizadas a Home Assistant.",
+      "custom-cannot_connect": "No se pudo leer su plantilla desde Aivi. Inténtalo de nuevo en un momento.",
+      "custom-not_custom": "Ya no usa una plantilla personalizada. Vuelve atrás y actualiza para ver qué usa ahora.",
+      "custom-gone": "Ya no está en Aivi. Vuelve atrás y actualiza la lista.",
+      "custom-removed": "Aivi retiró su plantilla. Elige otra en la app Aivi para continuar con la configuración.",
+      "custom-unavailable": "Aivi retiene su plantilla por ahora. Inténtalo más tarde."
     },
     "presses": {
       "count": "×{count}",
@@ -297,7 +316,8 @@
       "outcome-expired": "Caducada",
       "outcome-not_bound": "Sin atender",
       "outcome-ignored": "Ignorada",
-      "outcome-failed": "Fallida"
+      "outcome-failed": "Fallida",
+      "outcome-delivered": "Enviada como evento"
     },
     "recent": {
       "title": "Registro",
@@ -1008,6 +1028,12 @@
       "remote": {
         "label": "Mando",
         "hint": "Una imagen del objeto, una lectura y botones para pulsar"
+      },
+      "custom": {
+        "label": "Personalizada",
+        "hint": "Una plantilla creada en la app Aivi",
+        "version": "{name} v{number}",
+        "version-only": "Personalizada v{number}"
       }
     },
     "field-label": {
@@ -1194,7 +1220,8 @@
       "stale-never": "Nunca",
       "throttle-label": "Actualizar como máximo cada",
       "throttle-hint": "iOS permite unas 240 actualizaciones por actividad en directo. Los cambios intermedios se retienen y el último se envía cuando se cumple el tiempo; el inicio y el final nunca se retrasan.",
-      "throttle-off": "Cada cambio (sin límite)"
+      "throttle-off": "Cada cambio (sin límite)",
+      "stale-hint-custom": "Cuando los valores llevan este tiempo sin actualizarse, la plantilla los muestra como desactualizados, tal como la diseñó su autor."
     },
     "duration": {
       "seconds-one": "{count} segundo",
@@ -1480,6 +1507,17 @@
       "minutes-many": "cada {count} minutos",
       "hours-many": "cada {count} horas",
       "days-many": "cada {count} días"
+    },
+    "custom-input": {
+      "mode-label": "Cómo se alimenta {field}",
+      "mode-properties": "Por propiedad",
+      "mode-items": "Elemento a elemento",
+      "item": "Elemento",
+      "item-add": "Añadir {item}",
+      "items-label": "Los elementos de {field}",
+      "properties-label": "Las propiedades de {field}",
+      "value-hint-object": "Un objeto JSON, escrito aquí o dado entero por un atributo o una plantilla.",
+      "value-hint-array": "Una lista JSON, escrita aquí o dada entera por un atributo o una plantilla."
     }
   },
   "entity": {

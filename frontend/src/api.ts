@@ -3,12 +3,25 @@
 // checked here, so a backend that disagrees fails at this boundary with a
 // clear error instead of deep inside a render.
 
-import type { Account, Feeder, InputsUpdate, RemoteActivity, RemoteWidget } from "./types/accounts";
+import type {
+  Account,
+  CustomRecord,
+  Feeder,
+  InputsUpdate,
+  RemoteActivity,
+  RemoteWidget,
+} from "./types/accounts";
 import type { Bindings } from "./types/bindings";
-import type { ContentSize, FieldFeedback, Waiting, WidgetContent } from "./types/content";
+import type {
+  ContentSize,
+  FieldFeedback,
+  ValueProblem,
+  Waiting,
+  WidgetContent,
+} from "./types/content";
 import type { EditorKind, SuggestRejected } from "./types/editor";
 import type { HassLike } from "./types/hass";
-import type { Meta } from "./types/meta";
+import type { Meta, TemplateMeta } from "./types/meta";
 
 /** How ready the Suggest backend is (mirrors SuggestState in
  * custom_components/aivi/suggest/). Anything but "ready" renders the
@@ -42,6 +55,8 @@ interface PreviewRequest {
   kind: EditorKind;
   /** Entity states to draw the preview with instead of the real ones. */
   states?: Record<string, string>;
+  /** Custom templates: the version (`customTemplate`). */
+  custom?: CustomRecord | undefined;
 }
 
 interface SaveRequest {
@@ -58,6 +73,8 @@ interface SaveRequest {
   stale_after?: number | undefined;
   /** Activities: the least seconds between content pushes. */
   throttle?: number | undefined;
+  /** Custom templates: the version the bindings are for. */
+  custom?: CustomRecord | undefined;
 }
 
 interface SuggestRequest {
@@ -191,6 +208,8 @@ export class AiviApi {
     size?: ContentSize;
     /** While content is null: the field it waits on. */
     waiting?: Waiting;
+    /** Custom templates: what the values leave out right now. */
+    problems?: ValueProblem[];
   }> {
     return this._call(
       { type: "aivi/preview", ...req },
@@ -199,7 +218,22 @@ export class AiviApi {
         fields: optional(isRecord),
         size: optional(isRecord),
         waiting: optional(isRecord),
+        problems: optional(isList),
       },
+    );
+  }
+
+  /** The version of its custom template a widget or Live Activity
+   * draws now: its form and the record a save stores. `offline` when
+   * Aivi couldn't be asked and the binding's own version answers. */
+  customTemplate(
+    entryId: string,
+    kind: EditorKind,
+    slug: string,
+  ): Promise<{ template: TemplateMeta; custom: CustomRecord; offline: boolean }> {
+    return this._call(
+      { type: "aivi/custom_template", entry_id: entryId, kind, slug },
+      { template: isRecord, custom: isRecord },
     );
   }
 

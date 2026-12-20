@@ -73,6 +73,41 @@ export interface FieldMeta {
   /** Text fields holding a picture's URL, which Aivi checks as one: https
    * with a host, no spaces, at most 2048 characters. */
   picture?: boolean;
+  /** Custom templates: the input's own description, shown as its hint. */
+  hint?: string;
+  /** Custom templates: what the input's schema says of it. */
+  input?: InputSchemaMeta;
+  /** Custom templates: the input's name as a label ("Line color"). */
+  label?: string;
+  /** Custom templates, objects and arrays: how else the input can be fed
+   * than as one value (`<key>__mode`): "properties" (an object, each
+   * property a row of its own) or "items" (an array, each item set up
+   * on its own), then "value". */
+  modes?: InputMode[];
+  /** Custom templates, an object fed by its properties: each property's
+   * row, keyed by its address (`trip.from`). */
+  properties?: FieldMeta[];
+  /** Custom templates, an array of fixed items: the row of one item, at
+   * `<key>.*` (each item's row puts its index in place of `*`), labelled
+   * with the singular of the list's label ("Car"). */
+  element?: FieldMeta;
+}
+
+/** How a custom template's object or array input is fed. */
+export type InputMode = "properties" | "items" | "value";
+
+/** A custom template input's schema, as the form shows it. */
+export interface InputSchemaMeta {
+  type: string;
+  nullable: boolean;
+  format?: string;
+  unit?: string;
+  minimum?: number;
+  maximum?: number;
+  min_length?: number;
+  max_length?: number;
+  min_items?: number;
+  max_items?: number;
 }
 
 export interface StateTextMeta {

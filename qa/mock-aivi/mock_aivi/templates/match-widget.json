@@ -1,0 +1,379 @@
+{
+  "inputs": {
+    "type": "object",
+    "required": [
+      "sport",
+      "team"
+    ],
+    "properties": {
+      "sport": {
+        "type": "string",
+        "enum": [
+          "soccer",
+          "football",
+          "basketball",
+          "hockey",
+          "baseball",
+          "rugby",
+          "other"
+        ],
+        "description": "soccer, football (American), basketball, hockey, baseball, rugby or other. Picks the symbol and the order of the teams: football, basketball, hockey and baseball list the away team first, the rest the home team."
+      },
+      "team": {
+        "type": "object",
+        "description": "Your team.",
+        "required": [
+          "name",
+          "short"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "The team's name as fans say it: Riverside FC, Harbour United."
+          },
+          "short": {
+            "type": "string",
+            "maxLength": 5,
+            "description": "Its abbreviation, as on a scoreboard: RIV, BMG, BOS (Team Tracker's team_abbr)."
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 9,
+            "description": "Its main colour as #RRGGBB (the first of Team Tracker's team_colors); null draws grey."
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Its crest or logo, an https picture (Team Tracker's team_logo). Null draws the colour bar instead."
+          }
+        }
+      },
+      "next": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "The next game; null when none is scheduled (off season).",
+        "required": [
+          "opponent",
+          "at_home",
+          "starts_at"
+        ],
+        "properties": {
+          "opponent": {
+            "type": "object",
+            "description": "The other team.",
+            "required": [
+              "name",
+              "short"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 40,
+                "description": "The team's name as fans say it: Riverside FC, Harbour United."
+              },
+              "short": {
+                "type": "string",
+                "maxLength": 5,
+                "description": "Its abbreviation, as on a scoreboard: RIV, BMG, BOS (Team Tracker's team_abbr)."
+              },
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 9,
+                "description": "Its main colour as #RRGGBB (the first of Team Tracker's team_colors); null draws grey."
+              },
+              "logo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri",
+                "description": "Its crest or logo, an https picture (Team Tracker's team_logo). Null draws the colour bar instead."
+              }
+            }
+          },
+          "at_home": {
+            "type": "boolean",
+            "description": "True when your team plays at home."
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Kick-off, or the first pitch or puck drop."
+          },
+          "competition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40,
+            "description": "The league or cup: Premier League, DFB-Pokal, NBA."
+          },
+          "venue": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60,
+            "description": "Where it is played: Emirates Stadium. Shown in the large size."
+          }
+        }
+      },
+      "last": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "The last finished game; null before the first one.",
+        "required": [
+          "opponent",
+          "at_home",
+          "starts_at",
+          "team_score",
+          "opponent_score"
+        ],
+        "properties": {
+          "opponent": {
+            "type": "object",
+            "description": "The other team.",
+            "required": [
+              "name",
+              "short"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 40,
+                "description": "The team's name as fans say it: Riverside FC, Harbour United."
+              },
+              "short": {
+                "type": "string",
+                "maxLength": 5,
+                "description": "Its abbreviation, as on a scoreboard: RIV, BMG, BOS (Team Tracker's team_abbr)."
+              },
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 9,
+                "description": "Its main colour as #RRGGBB (the first of Team Tracker's team_colors); null draws grey."
+              },
+              "logo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri",
+                "description": "Its crest or logo, an https picture (Team Tracker's team_logo). Null draws the colour bar instead."
+              }
+            }
+          },
+          "at_home": {
+            "type": "boolean",
+            "description": "True when your team plays at home."
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Kick-off, or the first pitch or puck drop."
+          },
+          "competition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40,
+            "description": "The league or cup: Premier League, DFB-Pokal, NBA."
+          },
+          "team_score": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Your team's score."
+          },
+          "opponent_score": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The other team's score."
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "win",
+              "draw",
+              "loss"
+            ],
+            "description": "How the game ended for your team: win, draw or loss. Null works it out from the scores (send it after a shootout)."
+          }
+        }
+      },
+      "table": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "rows"
+        ],
+        "description": "Your team's place in the league table, with the teams around it; null leaves it out (cups, off season).",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40,
+            "description": "The table's name: Premier League, AL East, Eastern Conference."
+          },
+          "column": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 6,
+            "description": "The heading of the value column, in your language: Pts, W-L."
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 7,
+            "description": "Up to 7 rows in table order, your team among them; the medium size shows the 3 around yours.",
+            "items": {
+              "type": "object",
+              "required": [
+                "pos",
+                "short",
+                "value",
+                "mine"
+              ],
+              "properties": {
+                "pos": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Place in the table."
+                },
+                "short": {
+                  "type": "string",
+                  "maxLength": 5,
+                  "description": "The team's abbreviation."
+                },
+                "color": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 9,
+                  "description": "The team's colour as #RRGGBB; null draws grey."
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 8,
+                  "description": "What the table ranks by, as text: 33 (points), 18-7 (wins and losses)."
+                },
+                "mine": {
+                  "type": "boolean",
+                  "description": "True on your team's row."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "actions": {},
+  "default_scenario": "Matchweek",
+  "scenarios": {
+    "Matchweek": {
+      "values": {
+        "sport": "soccer",
+        "team": {
+          "name": "Riverside FC",
+          "short": "RIV",
+          "color": "#1F5FBF",
+          "logo": "sample:riverside.png"
+        },
+        "next": {
+          "opponent": {
+            "name": "Harbour United",
+            "short": "HAR",
+            "color": "#C8102E",
+            "logo": "sample:harbour.png"
+          },
+          "at_home": true,
+          "starts_at": "2026-12-19T17:30:00Z",
+          "competition": "Premier League",
+          "venue": "Riverside Park"
+        },
+        "last": {
+          "opponent": {
+            "name": "Northgate Rovers",
+            "short": "NOR",
+            "color": "#1E8C4E",
+            "logo": "sample:northgate.png"
+          },
+          "at_home": false,
+          "starts_at": "2026-12-13T16:30:00Z",
+          "competition": "Premier League",
+          "team_score": 2,
+          "opponent_score": 1,
+          "result": null
+        },
+        "table": {
+          "name": "Premier League",
+          "column": "Pts",
+          "rows": [
+            {
+              "pos": 1,
+              "short": "NOR",
+              "color": "#1E8C4E",
+              "value": "38",
+              "mine": false
+            },
+            {
+              "pos": 2,
+              "short": "KBA",
+              "color": "#F2B705",
+              "value": "35",
+              "mine": false
+            },
+            {
+              "pos": 3,
+              "short": "RIV",
+              "color": "#1F5FBF",
+              "value": "33",
+              "mine": true
+            },
+            {
+              "pos": 4,
+              "short": "HAR",
+              "color": "#C8102E",
+              "value": "31",
+              "mine": false
+            },
+            {
+              "pos": 5,
+              "short": "AST",
+              "color": "#670E36",
+              "value": "30",
+              "mine": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

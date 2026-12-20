@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from ..blocks import Block
 from ..inputs import InputEvent
+from ..sources import StateResolver
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -56,11 +57,21 @@ class TemplateDef:
     # Why a save of these bindings is refused, beyond what every template
     # checks; None when it may go ahead.
     save_problem: Callable[[dict[str, Any]], str | None] | None = None
+    # What the preview says is left out of the content right now and why,
+    # as ``{"pointer", "address", "message"}`` (a custom template's
+    # values checked against its inputs); None for templates that don't.
+    explain: Callable[[dict[str, Any], StateResolver], list[dict[str, str]]] | None = (
+        None
+    )
     # The size Aivi checks the content against its cap at: the editor
     # shows it, and content over the cap is not sent.
     measure: Measure | None = None
     # Action id -> entity id: where a press on the content is played.
     routes: Callable[[dict[str, Any]], dict[str, str]] | None = None
+    # Whether the content names its template (``"template": slug``), as
+    # a built-in template's does; a custom template's content is its
+    # values alone.
+    tagged: bool = True
 
     def input_event(self, event_type: str) -> InputEvent | None:
         return next((e for e in self.inputs if e.type == event_type), None)

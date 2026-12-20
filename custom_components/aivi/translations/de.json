@@ -103,6 +103,10 @@
       "title": "Zu viele laufende Live-Aktivitäten für „{name}“",
       "description": "Aivi hat die Live-Aktivität „{name}“ ({slug}) nicht gestartet, weil das Konto bereits so viele laufende Live-Aktivitäten hat, wie es erlaubt. Beende eine andere; die nächste Aktualisierung versucht es erneut."
     },
+    "custom_inputs_needed": {
+      "title": "„{name}“ muss neu eingerichtet werden",
+      "description": "Die Vorlage von „{name}“ ({slug}) hat in der Aivi-App eine neue Version, die Eingaben braucht, die Home Assistant ihr nicht liefert, daher wird nichts gesendet. Öffne „{name}“ im Aivi-Panel, fülle die neuen Eingaben aus und speichere. Danach geht es mit den Aktualisierungen weiter."
+    },
     "subscription_inactive": {
       "title": "Aivi-Abo ist nicht aktiv",
       "fix_flow": {
@@ -267,7 +271,14 @@
       "subscription-inactive-some-one": "Das Aivi-Abo für {names} ist nicht aktiv. Seine Widgets und Live-Aktivitäten sind pausiert, bis es verlängert wird. Alles, was du eingerichtet hast, bleibt erhalten.",
       "subscription-inactive-some-other": "Die Aivi-Abos für {names} sind nicht aktiv. Ihre Widgets und Live-Aktivitäten sind pausiert, bis sie verlängert werden. Alles, was du eingerichtet hast, bleibt erhalten.",
       "paused-mark": "Pausiert",
-      "account-ended": "Abo abgelaufen am {date}"
+      "account-ended": "Abo abgelaufen am {date}",
+      "custom-stale": "Die Vorlage hat eine neue Version, die Eingaben braucht, die hier nicht versorgt werden. Bis du die Einrichtung bearbeitest und speicherst, wird nichts gesendet.",
+      "custom-unsupported": "Dieser Aivi-Server kann Home Assistant noch keine eigenen Vorlagen übergeben.",
+      "custom-cannot_connect": "Die Vorlage konnte nicht von Aivi gelesen werden. Aktualisiere, um es erneut zu versuchen.",
+      "custom-not_custom": "Hier wird keine eigene Vorlage mehr genutzt. Aktualisiere, um zu sehen, welche jetzt genutzt wird.",
+      "custom-gone": "Nicht mehr in Aivi vorhanden. Aktualisiere, um die Liste zu erneuern.",
+      "custom-removed": "Die Vorlage wurde von Aivi entfernt. Wähle in der Aivi-App eine andere.",
+      "custom-unavailable": "Aivi hält die Vorlage vorerst zurück. Versuche es später noch einmal."
     },
     "editor": {
       "activity-chip": "Live-Aktivität",
@@ -284,7 +295,15 @@
       "leave-title": "Änderungen verwerfen?",
       "leave-body": "Deine Änderungen an {name} werden nicht gespeichert.",
       "leave-keep": "Weiter bearbeiten",
-      "leave-discard": "Verwerfen"
+      "leave-discard": "Verwerfen",
+      "custom-loading": "Vorlage wird von Aivi gelesen…",
+      "custom-offline": "Aivi ist nicht erreichbar, daher ist dies die Version, die du zuletzt gespeichert hast. Vielleicht nutzt das Widget inzwischen eine andere.",
+      "custom-unsupported": "Dieser Aivi-Server kann Home Assistant noch keine eigenen Vorlagen übergeben.",
+      "custom-cannot_connect": "Die Vorlage konnte nicht von Aivi gelesen werden. Versuche es gleich noch einmal.",
+      "custom-not_custom": "Hier wird keine eigene Vorlage mehr genutzt. Geh zurück und aktualisiere, um zu sehen, welche jetzt genutzt wird.",
+      "custom-gone": "Nicht mehr in Aivi vorhanden. Geh zurück und aktualisiere die Liste.",
+      "custom-removed": "Die Vorlage wurde von Aivi entfernt. Wähle in der Aivi-App eine andere, um die Einrichtung fortzusetzen.",
+      "custom-unavailable": "Aivi hält die Vorlage vorerst zurück. Versuche es später noch einmal."
     },
     "presses": {
       "count": "×{count}",
@@ -295,7 +314,8 @@
       "outcome-expired": "Abgelaufen",
       "outcome-not_bound": "Nicht verarbeitet",
       "outcome-ignored": "Ignoriert",
-      "outcome-failed": "Fehlgeschlagen"
+      "outcome-failed": "Fehlgeschlagen",
+      "outcome-delivered": "Als Ereignis gesendet"
     },
     "recent": {
       "title": "Protokoll",
@@ -1000,6 +1020,12 @@
       "remote": {
         "label": "Fernbedienung",
         "hint": "Ein Bild der Sache, ein Messwert und Tasten zum Drücken"
+      },
+      "custom": {
+        "label": "Eigene",
+        "hint": "Eine in der Aivi-App erstellte Vorlage",
+        "version": "{name} v{number}",
+        "version-only": "Eigene v{number}"
       }
     },
     "field-label": {
@@ -1186,7 +1212,8 @@
       "stale-never": "Nie",
       "throttle-label": "Aktualisierung höchstens alle",
       "throttle-hint": "iOS erlaubt einer Live-Aktivität etwa 240 Aktualisierungen. Änderungen dazwischen werden zurückgehalten, und die neueste wird gesendet, wenn die Zeit um ist; Starten und Beenden werden nie verzögert.",
-      "throttle-off": "Jede Änderung (kein Limit)"
+      "throttle-off": "Jede Änderung (kein Limit)",
+      "stale-hint-custom": "Sind die Werte ohne Aktualisierung so alt, zeigt die Vorlage sie als veraltet an, so wie ihr Autor es gestaltet hat."
     },
     "duration": {
       "seconds-one": "{count} Sekunde",
@@ -1464,6 +1491,17 @@
       "hours-other": "alle {count} Stunden",
       "days-one": "jeden Tag",
       "days-other": "alle {count} Tage"
+    },
+    "custom-input": {
+      "mode-label": "Wie {field} versorgt wird",
+      "mode-properties": "Nach Eigenschaft",
+      "mode-items": "Element für Element",
+      "item": "Element",
+      "item-add": "{item} hinzufügen",
+      "items-label": "Die Elemente von {field}",
+      "properties-label": "Die Eigenschaften von {field}",
+      "value-hint-object": "Ein JSON-Objekt, hier eingegeben oder vollständig aus einem Attribut oder einem Template.",
+      "value-hint-array": "Eine JSON-Liste, hier eingegeben oder vollständig aus einem Attribut oder einem Template."
     }
   },
   "entity": {

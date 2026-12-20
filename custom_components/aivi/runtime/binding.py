@@ -18,9 +18,10 @@ from ..const import (
     CONF_TEMPLATE,
     DOMAIN,
 )
+from ..custom import template_for
 from ..inputs import InputRecord
 from ..push import PushManager, resolve_content
-from ..templates import TemplateDef, registry_for
+from ..templates import TemplateDef
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +77,15 @@ class Binding:
     @property
     def accepts_input(self) -> bool:
         return self.manager is not None and bool(self.template and self.template.inputs)
+
+    @property
+    def event_only(self) -> bool:
+        """Whether presses on the content are only events: a custom
+        template's actions stand for no entity here, so a press is
+        handled once it is delivered, and the binding answers it."""
+        return bool(self.template and self.template.inputs) and (
+            self.template is not None and self.template.routes is None
+        )
 
     @property
     def pressable(self) -> bool:
@@ -156,7 +166,7 @@ def binding_content(
     hass: HomeAssistant, kind: str, data: Mapping[str, Any]
 ) -> dict[str, Any] | None:
     """What a binding's subentry data resolves to now, or ``None``."""
-    template = registry_for(hass, kind).get(data[CONF_TEMPLATE])
+    template = template_for(hass, kind, data)
     if template is None:
         return None
     return resolve_content(hass, template, dict(data.get(CONF_BINDINGS, {})))

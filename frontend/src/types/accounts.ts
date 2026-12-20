@@ -23,6 +23,33 @@ export interface BoundWidget {
   stale_after?: number | null;
   /** Live Activities only: the least seconds between content pushes. */
   throttle?: number;
+  /** Custom templates only: the version the bindings were made for. */
+  custom?: CustomRecord;
+  /** Custom templates only: the widget or Live Activity draws a newer
+   * version that needs inputs this binding isn't fed; nothing is pushed
+   * until it is saved again. */
+  stale?: boolean;
+}
+
+/** A custom template's version, as a binding stores it. Opaque to the
+ * panel but for its name and number. */
+export interface CustomRecord {
+  template_id: string;
+  version_id: string;
+  name: string;
+  number: string | null;
+  [key: string]: unknown;
+}
+
+/** A listed custom widget's or Live Activity's template: its version,
+ * or why it can't be read (`reason`: not_custom, gone, unavailable,
+ * removed, unsupported, cannot_connect). */
+export interface CustomInfo {
+  template_id?: string;
+  version_id?: string;
+  name?: string;
+  number?: string | null;
+  reason?: string;
 }
 
 export interface Account {
@@ -56,7 +83,7 @@ export interface StreamStatus {
   reconnects: number;
 }
 
-type PressOutcome = "played" | "expired" | "not_bound" | "ignored" | "failed";
+type PressOutcome = "played" | "delivered" | "expired" | "not_bound" | "ignored" | "failed";
 
 /** One event from the phone and what became of it, newest first. */
 export interface PressRow {
@@ -140,6 +167,8 @@ export interface RemoteWidget {
   name: string;
   template: string;
   supported?: boolean;
+  /** Custom templates only. */
+  custom?: CustomInfo;
 }
 
 /** One remote Live Activity (aivi/activities); same wire shape as a widget. */

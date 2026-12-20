@@ -85,7 +85,8 @@ export const responsiveStyles = css`
     details.payload > summary { display: flex; align-items: center; min-height: 44px; }
     /* The inline editor's own .rm rule is more specific than .segrow .rm,
        so it is named here too. */
-    .segrow .rm, .seginline .segrow .rm, .ordrow .mv { min-width: 44px; min-height: 44px; }
+    .segrow .rm, .seginline .segrow .rm, .ordrow .mv, .flab .itemrm {
+      min-width: 44px; min-height: 44px; }
     .ordhead .grip { min-width: 44px; min-height: 44px; justify-content: center; }
     .ordhead .rowtoggle { min-height: 44px; }
     .rowfoot { min-height: 44px; }

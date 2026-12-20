@@ -161,18 +161,21 @@ export class PreviewLoop implements ReactiveController {
         bindings,
         kind: editorState.kind,
         ...(states ? { states } : {}),
+        ...(editorState.custom ? { custom: editorState.custom.record } : {}),
       });
       if (seq !== this._requested) return;
       editorState.preview = res.content;
       if (!states) this._latest = res.fields ?? {};
       editorState.size = res.size;
       editorState.waiting = res.waiting ?? null;
+      if (!states) editorState.problems = res.problems;
     } catch {
       if (seq !== this._requested) return;
       editorState.preview = null;
       this._latest = {};
       editorState.size = undefined;
       editorState.waiting = null;
+      editorState.problems = undefined;
     }
     this._landed = seq;
     this._latestPreviewed = previewed;
@@ -195,7 +198,12 @@ export class PreviewLoop implements ReactiveController {
     // rows mark a field the content waits on; nudge just them (comboboxes
     // and text inputs in other rows stay untouched).
     for (const row of host.querySelectorAll<AiviFieldRow>("aivi-field-row")) {
-      if (row.field.required || slotMode(editorState.bindings, row.field.key) === "template")
+      // A custom template's rows also show what the values leave out.
+      if (
+        row.field.required ||
+        row.field.input ||
+        slotMode(editorState.bindings, row.field.key) === "template"
+      )
         row.requestUpdate();
     }
     // Segments editors and row checklists show per-segment and per-row

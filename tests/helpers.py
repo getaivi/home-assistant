@@ -28,9 +28,12 @@ from custom_components.aivi.api import (
     ActivityInfo,
     AiviAuthError,
     AiviError,
+    AiviNoSuchCallError,
+    AiviNotCustomError,
     AiviNotFoundError,
     AiviSubscriptionError,
     AiviValidationError,
+    PinnedTemplate,
     StreamCursor,
     SubscriptionState,
     SubscriptionStatus,
@@ -97,6 +100,14 @@ class FakeAiviClient:
         self.refusal_retry = 1.0
         # The Last-Event-ID each open resumed from (None: a fresh stream).
         self.resumed_from: list[str | None] = []
+        # Custom templates: the version each resource pins, by kind and
+        # slug (``GET /widgets/{slug}/template``), and an Aivi API without
+        # that call while ``no_templates``.
+        self.pinned: dict[tuple[str, str], PinnedTemplate] = {}
+        self.no_templates = False
+        self.template_reads = 0
+        #: What reading a resource's pinned version raises instead.
+        self.pin_errors: dict[tuple[str, str], Exception] = {}
 
     async def list_widgets(self) -> list[WidgetInfo]:
         self.listings += 1
@@ -107,6 +118,20 @@ class FakeAiviClient:
         self.listings += 1
         self._check_account()
         return list(self.activities)
+
+    async def get_pinned_template(self, kind: str, slug: str) -> PinnedTemplate:
+        self._check_templates()
+        if (error := self.pin_errors.get((kind, slug))) is not None:
+            raise error
+        if (kind, slug) not in self.pinned:
+            raise AiviNotCustomError(code="not_custom_template")
+        return self.pinned[kind, slug]
+
+    def _check_templates(self) -> None:
+        self.template_reads += 1
+        self._check_account()
+        if self.no_templates:
+            raise AiviNoSuchCallError
 
     async def get_subscription(self) -> SubscriptionStatus:
         """Like ``GET /account``: answered whatever the subscription."""
@@ -293,6 +318,9 @@ def widget_subentry(
 
 
 async def advance(hass: HomeAssistant, seconds: float) -> None:
+    # Let pending events schedule their timers first: older Home Assistant
+    # runs state-change listeners in a later loop iteration.
+    await hass.async_block_till_done()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
     await hass.async_block_till_done()
 

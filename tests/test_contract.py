@@ -24,6 +24,7 @@ from custom_components.aivi.api import (
     widget_body,
 )
 from custom_components.aivi.commands.playback import ACTION_EVENTS
+from custom_components.aivi.custom import CustomRecord, custom_template
 from custom_components.aivi.switchboard import (
     MAX_CONTENT_BYTES,
     ActionRows,
@@ -388,9 +389,10 @@ def test_the_typical_scenario_pushes_every_template(template: TemplateDef) -> No
 
 
 def test_the_validator_refuses_what_aivi_refuses() -> None:
-    """The check is not vacuous: content Aivi rejects fails it."""
+    """The check is not vacuous: content Aivi rejects fails it. (Content
+    with no ``template`` is a custom template's values, which any object
+    may be: ``test_custom_values_never_carry_a_template``.)"""
     refused = [
-        {"content": {"state": {"value": "x"}}},  # no template
         {"content": {"template": "status", "state": {"value": "x" * 129}}},
         {"content": {"template": "countdown", "target": "2026-10-01 12:00:00"}},
         {"content": {"template": "gauge", "value": 1, "unit": "x" * 17}},
@@ -541,6 +543,106 @@ def test_a_patterned_limit_matches_the_document(
     pattern = _keyword(schema, prop, "pattern")
     assert re.search(pattern, "a" * limit)
     assert not re.search(pattern, "a" * (limit + 1))
+
+
+#: A custom template's inputs, one of each kind the form feeds.
+CUSTOM_INPUTS: dict[str, Any] = {
+    "type": "object",
+    "required": ["label", "count"],
+    "properties": {
+        "label": {"type": "string", "maxLength": 20},
+        "count": {"type": "integer", "minimum": 0},
+        "level": {"type": "number"},
+        "on": {"type": "boolean"},
+        "since": {"type": ["string", "null"], "format": "date-time"},
+        "mode": {"type": "string", "enum": ["eco", "boost"], "default": "eco"},
+        "tags": {"type": "array", "items": {"type": "string"}, "maxItems": 3},
+        "spot": {
+            "type": "object",
+            "properties": {"x": {"type": "number"}, "name": {"type": "string"}},
+        },
+    },
+}
+
+
+CUSTOM = custom_template(
+    CustomRecord(
+        template_id="tpl_1",
+        version_id="ver_1",
+        name="Every input",
+        number="1.0",
+        inputs=CUSTOM_INPUTS,
+        actions={"go": {"kind": "button"}, "lamp": {"kind": "toggle"}},
+    )
+)
+
+
+#: Every input of ``CUSTOM`` read from the scenario's entities, a few
+#: whole values read as JSON from an attribute or a template.
+CUSTOM_BINDINGS: dict[str, Any] = {
+    "label__entity": "sensor.text",
+    "count__entity": "sensor.number",
+    "level__entity": "sensor.number",
+    "on__entity": "sensor.text",
+    "since__entity": "sensor.time",
+    "mode__entity": "sensor.text",
+    "tags__template": "{{ tags }}",
+    "spot__entity": "sensor.text",
+    "spot__attribute": "hs_color",
+    "tap_url__entity": "sensor.text",
+}
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.name)
+@pytest.mark.parametrize("stale_after", [None, 0, 60])
+def test_every_custom_widget_push_matches_the_schema(
+    scenario: Scenario, stale_after: int | None
+) -> None:
+    content = engine.resolve(CUSTOM, CUSTOM_BINDINGS, ScenarioResolver(scenario))
+    if content is None:
+        return
+    assert "template" not in content
+    assert_valid_request("patch", "/widgets/demo", widget_body(content, stale_after))
+
+
+@pytest.mark.parametrize("state", ["ONGOING", "IDLE"])
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.name)
+def test_every_custom_activity_push_matches_the_schema(
+    scenario: Scenario, state: str
+) -> None:
+    content = engine.resolve(CUSTOM, CUSTOM_BINDINGS, ScenarioResolver(scenario))
+    if content is None:
+        return
+    assert_valid_request("patch", "/activities/demo", activity_body(state, content))
+
+
+def test_the_typical_scenario_pushes_custom_values() -> None:
+    """The custom matrix is not vacuous either."""
+    content = engine.resolve(CUSTOM, CUSTOM_BINDINGS, ScenarioResolver(SCENARIOS[0]))
+    assert content is not None
+    assert {"label", "count"} <= content.keys()
+
+
+def test_custom_values_never_carry_a_template() -> None:
+    """Values are any object, so the validator tells them from built-in
+    content by ``template`` as Aivi does (``contract/openapi.py``)."""
+    assert_valid_request("patch", "/widgets/demo", {"content": {"anything": [1]}})
+    for body in (
+        {"content": {"template": "custom", "label": "x"}},
+        {"content": {"template": "status", "state": {"value": "x" * 129}}},
+        {"content": ["not", "an", "object"]},
+    ):
+        with pytest.raises(AssertionError):
+            assert_valid_request("patch", "/widgets/demo", body)
+        with pytest.raises(AssertionError):
+            assert_valid_request(
+                "patch", "/activities/demo", {"state": "ONGOING", **body}
+            )
+
+
+@pytest.mark.parametrize("collection", ["widgets", "activities"])
+def test_the_pinned_template_request_matches_the_schema(collection: str) -> None:
+    assert_valid_request("get", f"/{collection}/demo/template")
 
 
 @pytest.mark.parametrize("cursor", [None, "c1"])

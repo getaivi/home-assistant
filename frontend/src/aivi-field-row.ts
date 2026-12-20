@@ -21,6 +21,7 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import type { AiviEditor } from "./aivi-editor";
 import { fieldHint } from "./const";
+import { problemNotes } from "./custom-inputs";
 import { define } from "./define";
 import { isBound } from "./editor-validation";
 import { plainBody } from "./field-controls";
@@ -37,8 +38,9 @@ import { urlSuggestions } from "./url-suggestions";
 import { labelFor } from "./util";
 import { markerKey, slotMode } from "./value-source";
 
-/** Kinds whose control needs the form's full width. */
-const BLOCK_KINDS = new Set(["rows", "segments", "colors", "points"]);
+/** Kinds whose control needs the form's full width: a custom template's
+ * object and list hold rows of their own. */
+const BLOCK_KINDS = new Set(["rows", "segments", "colors", "points", "object", "array"]);
 
 export class AiviFieldRow extends LitElement {
   static override properties = {
@@ -46,6 +48,7 @@ export class AiviFieldRow extends LitElement {
     field: { attribute: false },
     label: { attribute: false },
     mini: { attribute: false },
+    onRemove: { attribute: false },
   };
   declare editor: AiviEditor;
   declare field: FieldMeta;
@@ -55,6 +58,9 @@ export class AiviFieldRow extends LitElement {
   declare label: string | null;
   /** Inside an inline group: a small label over a short control. */
   declare mini: boolean;
+  /** An item of a list set up item by item: removes it, beside its
+   * label; `null` when the list can't do without it. */
+  declare onRemove: (() => void) | null;
 
   /** The row's folds; a default is decided once per mounted row. */
   readonly folds = new FoldState();
@@ -67,6 +73,7 @@ export class AiviFieldRow extends LitElement {
     super();
     this.label = null;
     this.mini = false;
+    this.onRemove = null;
   }
 
   protected override createRenderRoot(): HTMLElement {
@@ -86,6 +93,7 @@ export class AiviFieldRow extends LitElement {
     const field = this.field;
     const label =
       this.label ??
+      field.label ??
       labelFor(field.key, this.editor?.editorState.template, this.editor?.editorState.kind);
     const idle = this._idle(field);
     this.headControl = nothing;
@@ -105,12 +113,15 @@ export class AiviFieldRow extends LitElement {
         : nothing;
     const inTemplate =
       slotMode(this.bindings, field.key, field.source ? "entity" : "literal") === "template";
-    const own = fieldHint(
-      field.key,
-      this.editor.editorState.template,
-      inTemplate,
-      this.editor.editorState.kind,
-    );
+    // A custom template's input carries its own description.
+    const own =
+      field.hint ??
+      fieldHint(
+        field.key,
+        this.editor.editorState.template,
+        inTemplate,
+        this.editor.editorState.kind,
+      );
     const hint = idle ? (tOpt(`field-idle.${field.key}`) ?? own) : own;
     const hintEl = hint
       ? html`<div class=${set && !idle ? "fhint settled" : "fhint"}>${hint}</div>`
@@ -121,9 +132,15 @@ export class AiviFieldRow extends LitElement {
     // the tab order reads control, source, then what unfolds below.
     return html`<div class="flab"><span class="flabel" title=${set && !idle && hint ? hint : nothing}>${label}</span>${
       field.required ? this._badge() : nothing
-    }${this._placement()}</div>${
-      block ? hintEl : nothing
-    }<div class="fmain">${main}${block ? nothing : hintEl}</div><div class="fsrc">${this.headControl}</div>${
+    }${this._placement()}${
+      this.onRemove
+        ? html`<button type="button" class="mv rm itemrm" title=${t("common.remove")}
+            aria-label=${t("checklist.remove", { name: label })}
+            @click=${this.onRemove}>${icon("close")}</button>`
+        : nothing
+    }</div>${block ? hintEl : nothing}<div class="fmain">${main}${block ? nothing : hintEl}${
+      field.input ? problemNotes(this.editor.editorState.problems, field.key) : nothing
+    }</div><div class="fsrc">${this.headControl}</div>${
       extras === nothing ? nothing : html`<div class="fmain r2 wide">${extras}</div>`
     }${field.kind === "icon" ? iconRows(this, field) : nothing}`;
   }

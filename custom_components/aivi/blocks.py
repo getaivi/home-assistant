@@ -113,10 +113,18 @@ def slot_uses(block: object, key: str, data: dict[str, Any]) -> Iterable[SlotUse
     return block.slot_uses(key, data) if isinstance(block, Sourceable) else ()
 
 
+@runtime_checkable
+class ReadsEntities(Protocol):
+    """A block built from a list of entities (rows), which it reads
+    besides its slots' sources."""
+
+    def entities(self, key: str, data: dict[str, Any]) -> set[str]: ...
+
+
 def depends(block: object, key: str, data: dict[str, Any]) -> set[str]:
     """Every entity a field's binding reads, for the state subscription."""
     deps: set[str] = (
-        block.entities(key, data) if isinstance(block, EntityRows) else set()
+        block.entities(key, data) if isinstance(block, ReadsEntities) else set()
     )
     for use in slot_uses(block, key, data):
         if (source := use.source()) is not None:

@@ -10,6 +10,7 @@ from typing import Any
 from werkzeug.wrappers import Request, Response
 
 from . import state
+from .pinned import PINNED, document
 from .responses import detail, json_response
 
 
@@ -30,6 +31,20 @@ def admin(path: str, body: dict[str, Any]) -> Response:
                     q.put(None)
         elif path == "/admin/activities":
             state.STATE["max_ongoing"] = body.get("max_ongoing")
+        elif path == "/admin/templates":
+            # A custom template's answer: {"widget" or "activity": slug,
+            # "refuse": a code from pinned.REFUSALS or null, "draft": bool,
+            # "revision": int (a draft edited in place: a new hash)}.
+            key = (
+                ("activities", body["activity"])
+                if "activity" in body
+                else ("widgets", body["widget"])
+            )
+            state.TEMPLATES[key] = {
+                "refuse": body.get("refuse"),
+                "draft": bool(body.get("draft", False)),
+                "revision": int(body.get("revision", 0)),
+            }
         elif path != "/admin/reset":
             return detail(404, "Not Found")
     if path == "/admin/reset":
@@ -53,10 +68,18 @@ def status_page(request: Request) -> Response:
     tiles: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for p in reversed(pushes):
         content = p["content"] if isinstance(p["content"], dict) else {}
+        kind = "activity" if "activity" in p else "widget"
+        slug = p.get("activity") or p["slug"]
         if content.get("template") in ("switchboard", "remote"):
-            kind = "activity" if "activity" in p else "widget"
-            slug = p.get("activity") or p["slug"]
             tiles[(kind, slug)] = content.get("actions") or []
+        elif (
+            key := ("activities" if kind == "activity" else "widgets", slug)
+        ) in PINNED:
+            # A custom template: its declared actions (pinned.py).
+            actions = document(PINNED[key][2]).get("actions") or {}
+            tiles[(kind, slug)] = [
+                {"id": name, "kind": spec.get("kind")} for name, spec in actions.items()
+            ]
 
     def button(
         resource: tuple[str, str], tile: dict[str, Any], label: str, value: bool | None

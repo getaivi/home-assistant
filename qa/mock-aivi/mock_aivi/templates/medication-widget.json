@@ -1,0 +1,257 @@
+{
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "person": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 40,
+        "description": "Whose medicines these are, for a caregiver's widget: \"Mum\", \"Leo\". Null: your own (no name shown)."
+      },
+      "photo": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "uri",
+        "description": "An https link to a photo of that person, square works best. Drawn small and round beside the name. Null: the name's first letter in a circle."
+      },
+      "doses": {
+        "type": "array",
+        "maxItems": 6,
+        "description": "Today's doses in time order, one per time of day, at most 6. Send the new day's list at midnight; an empty list means nothing is scheduled today.",
+        "items": {
+          "type": "object",
+          "description": "One time of day and the medicines taken then.",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "The sender's id for this dose, sent back with a Taken press: \"2026-12-14 morning\"."
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the dose is due, as scheduled."
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "snoozed",
+                "taken",
+                "skipped"
+              ],
+              "description": "pending: not taken yet (late once its time has passed); snoozed: put off until snoozed_until; taken; skipped: deliberately not taken."
+            },
+            "snoozed_until": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "With state snoozed: the new reminder time. Null otherwise."
+            },
+            "taken_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "With state taken: when it was taken. Null otherwise."
+            },
+            "medicines": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "description": "One medicine in this dose.",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "description": "The medicine as the person knows it: \"Metformin 500 mg\". Hidden while the phone is locked, and always when private is true."
+                  },
+                  "amount": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 16,
+                    "description": "How much, in the sender's words: \"1 tablet\", \"2\", \"5 ml\", \"10 units\". Null: not shown."
+                  },
+                  "form": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "tablet",
+                      "oval",
+                      "capsule",
+                      "liquid",
+                      "drops",
+                      "injection",
+                      "inhaler",
+                      "patch",
+                      "other"
+                    ],
+                    "description": "What it looks like, for the drawn pill: tablet (round), oval, capsule, liquid, drops, injection, inhaler, patch, other. Null: other."
+                  },
+                  "color": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "white",
+                      "yellow",
+                      "orange",
+                      "pink",
+                      "red",
+                      "purple",
+                      "blue",
+                      "teal",
+                      "green",
+                      "brown",
+                      "gray",
+                      "black"
+                    ],
+                    "description": "The pill's colour: white, yellow, orange, pink, red, purple, blue, teal, green, brown, gray, black. Null: white."
+                  },
+                  "color2": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "white",
+                      "yellow",
+                      "orange",
+                      "pink",
+                      "red",
+                      "purple",
+                      "blue",
+                      "teal",
+                      "green",
+                      "brown",
+                      "gray",
+                      "black"
+                    ],
+                    "description": "A capsule's second half. Null: the same as color."
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              },
+              "description": "The medicines taken at this time, in the order to list them; at most 4."
+            }
+          },
+          "required": [
+            "id",
+            "at",
+            "state",
+            "medicines"
+          ]
+        }
+      },
+      "private": {
+        "type": "boolean",
+        "default": false,
+        "description": "True: medicine names are never drawn or read aloud, only each pill's shape and colour, the amount and the time. False: names show, and are still hidden while the phone is locked (they are marked privacy-sensitive)."
+      },
+      "can_take": {
+        "type": "boolean",
+        "default": false,
+        "description": "True when the sender acts on the Taken button (it records the dose as taken and pushes). Shows the button."
+      }
+    },
+    "required": [
+      "doses"
+    ]
+  },
+  "actions": {
+    "taken": {
+      "kind": "button",
+      "note": "Taken: a press sends the action id taken with the dose's id as data (doses[].id). The sender records that dose as taken now, if it isn't already, and pushes the list. Right on an old picture too: the id names the dose."
+    }
+  },
+  "default_scenario": "Morning",
+  "scenarios": {
+    "Morning": {
+      "values": {
+        "person": null,
+        "photo": null,
+        "doses": [
+          {
+            "id": "2026-12-14 morning",
+            "at": "2026-12-14T07:00:00Z",
+            "state": "taken",
+            "snoozed_until": null,
+            "taken_at": "2026-12-14T07:04:00Z",
+            "medicines": [
+              {
+                "name": "Lisinopril 10 mg",
+                "amount": "1 tablet",
+                "form": "tablet",
+                "color": "pink",
+                "color2": null
+              },
+              {
+                "name": "Metformin 500 mg",
+                "amount": "1 tablet",
+                "form": "oval",
+                "color": "white",
+                "color2": null
+              }
+            ]
+          },
+          {
+            "id": "2026-12-14 noon",
+            "at": "2026-12-14T12:00:00Z",
+            "state": "pending",
+            "snoozed_until": null,
+            "taken_at": null,
+            "medicines": [
+              {
+                "name": "Vitamin D 1000 IU",
+                "amount": "1 capsule",
+                "form": "capsule",
+                "color": "yellow",
+                "color2": "yellow"
+              }
+            ]
+          },
+          {
+            "id": "2026-12-14 evening",
+            "at": "2026-12-14T19:00:00Z",
+            "state": "pending",
+            "snoozed_until": null,
+            "taken_at": null,
+            "medicines": [
+              {
+                "name": "Metformin 500 mg",
+                "amount": "1 tablet",
+                "form": "oval",
+                "color": "white",
+                "color2": null
+              },
+              {
+                "name": "Atorvastatin 20 mg",
+                "amount": "1 tablet",
+                "form": "oval",
+                "color": "white",
+                "color2": null
+              }
+            ]
+          }
+        ],
+        "private": false,
+        "can_take": true
+      }
+    }
+  }
+}

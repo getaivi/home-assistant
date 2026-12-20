@@ -102,6 +102,6 @@ e2e: bundle ## End-to-end journeys over the qa stack
 	# Its own compose project (the journeys' outage test inherits it), so
 	# tearing it down leaves a `make qa` stack alone; the two still share
 	# ports, so stop that one first.
-	COMPOSE_PROJECT_NAME=aivi-e2e AIVI_QA_CONFIG=$(CURDIR)/.e2e/homeassistant bash -c 'trap "docker compose -f qa/docker-compose.yml down -v" EXIT; \
+	COMPOSE_PROJECT_NAME=aivi-e2e AIVI_QA_ACCOUNT=0 AIVI_QA_CONFIG=$(CURDIR)/.e2e/homeassistant bash -c 'trap "docker compose -f qa/docker-compose.yml down -v" EXIT; \
 	  docker compose -f qa/docker-compose.yml up -d --build \
 	  && npx playwright test -c tests/e2e/qa'

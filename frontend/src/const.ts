@@ -46,7 +46,7 @@ export const WP = {
   quaternary: "rgba(235,235,245,.18)",
 } as const;
 
-interface TemplateInfo {
+export interface TemplateInfo {
   label: string;
   hint?: string;
   /** Set for a template Aivi no longer supports: what to do instead. */
@@ -65,6 +65,23 @@ export function templateInfo(slug: string): TemplateInfo {
     ...(hint === undefined ? {} : { hint }),
     ...(retired === undefined ? {} : { retired }),
   };
+}
+
+/** The slug of every custom template's binding: what it draws is the
+ * version stored with it (`BoundWidget.custom`). */
+export const CUSTOM_TEMPLATE = "custom";
+
+/** How a custom template is named: its name and version number, its
+ * version alone while Aivi names no template, or the generic label while
+ * neither is known. */
+export function customLabel(info: { name?: string; number?: string | null } | undefined): string {
+  if (!info?.name)
+    return info?.number != null
+      ? t("template.custom.version-only", { number: info.number })
+      : templateInfo(CUSTOM_TEMPLATE).label;
+  return info.number != null
+    ? t("template.custom.version", { name: info.name, number: info.number })
+    : info.name;
 }
 
 /** A field's hint: the template's own wording when it has one (a

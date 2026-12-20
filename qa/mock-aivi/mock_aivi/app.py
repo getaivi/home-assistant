@@ -17,20 +17,15 @@ from . import state
 from .admin import admin, status_page
 from .events import command, stream_events
 from .listings import listing
+from .pinned import ROUTE, is_custom, patch_custom, pinned
 from .pushes import patch_activity, patch_widget
 from .responses import account, inactive, json_response, unauthorized
 from .schema import OPENAPI, check_response, strict_json, validation_failure
 
 
-def api(request: Request) -> Response:
-    """An Aivi API route, validated against the schema both ways. As in
-    Aivi, the token and the subscription are checked before the body."""
-    result = OPENAPI.unmarshal_request(WerkzeugOpenAPIRequest(request))
-    unrouted = [
-        e for e in result.errors if isinstance(e, PathNotFound | OperationNotFound)
-    ]
-    if unrouted:
-        return validation_failure(unrouted[0])
+def gate(request: Request) -> Response | None:
+    """The token, then the subscription, as Aivi checks them first; None
+    lets the request through."""
     auth = request.headers.get("Authorization", "")
     scheme, _, token = auth.partition(" ")
     # "invalid" is the token the mock refuses, not a credential.
@@ -45,6 +40,20 @@ def api(request: Request) -> Response:
         with state.LOCK:
             state.STATE["answered_402"] += 1
         return inactive()
+    return None
+
+
+def api(request: Request) -> Response:
+    """An Aivi API route, validated against the schema both ways. As in
+    Aivi, the token and the subscription are checked before the body."""
+    result = OPENAPI.unmarshal_request(WerkzeugOpenAPIRequest(request))
+    unrouted = [
+        e for e in result.errors if isinstance(e, PathNotFound | OperationNotFound)
+    ]
+    if unrouted:
+        return validation_failure(unrouted[0])
+    if (refused := gate(request)) is not None:
+        return refused
     raw = request.get_data()
     if raw and (refused := strict_json(raw)) is not None:
         return refused
@@ -57,10 +66,15 @@ def api(request: Request) -> Response:
         return listing(request, "a", state.activities())
     if path == "/events":
         return stream_events(request)
+    if (template := ROUTE.match(path)) is not None:
+        return pinned(*template.groups())
     body = json.loads(raw)
-    if path.startswith("/widgets/"):
-        return patch_widget(path.removeprefix("/widgets/"), body)
-    return patch_activity(path.removeprefix("/activities/"), body)
+    collection, _, slug = path.removeprefix("/").partition("/")
+    if is_custom(collection, slug):
+        return patch_custom(collection, slug, body)
+    if collection == "widgets":
+        return patch_widget(slug, body)
+    return patch_activity(slug, body)
 
 
 @Request.application

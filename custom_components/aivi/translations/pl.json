@@ -103,6 +103,10 @@
       "title": "Za dużo trwających Aktywności na żywo dla „{name}”",
       "description": "Aivi nie uruchomiło Aktywności na żywo „{name}” ({slug}), ponieważ konto ma już tyle trwających Aktywności na żywo, ile pozwala. Zakończ inną; następna aktualizacja spróbuje ponownie."
     },
+    "custom_inputs_needed": {
+      "title": "„{name}” trzeba skonfigurować ponownie",
+      "description": "Szablon „{name}” ({slug}) ma w aplikacji Aivi nową wersję, która potrzebuje danych wejściowych, których Home Assistant mu nie dostarcza, więc nic nie jest wysyłane. Otwórz „{name}” w panelu Aivi, uzupełnij nowe dane wejściowe i zapisz. Wtedy aktualizacje zostaną wznowione."
+    },
     "subscription_inactive": {
       "title": "Subskrypcja Aivi nie jest aktywna",
       "fix_flow": {
@@ -273,7 +277,14 @@
       "subscription-inactive-some-many": "Subskrypcje Aivi dla kont {names} nie są aktywne. Ich widżety i Aktywności na żywo są wstrzymane do czasu odnowienia. Wszystko, co skonfigurowano, zostaje zachowane.",
       "subscription-inactive-some-other": "Subskrypcje Aivi dla kont {names} nie są aktywne. Ich widżety i Aktywności na żywo są wstrzymane do czasu odnowienia. Wszystko, co skonfigurowano, zostaje zachowane.",
       "paused-mark": "Wstrzymane",
-      "account-ended": "Subskrypcja wygasła {date}"
+      "account-ended": "Subskrypcja wygasła {date}",
+      "custom-stale": "Szablon ma nową wersję, która potrzebuje danych wejściowych, których tu nie dostarczasz. Nic nie jest wysyłane, dopóki nie edytujesz konfiguracji i jej nie zapiszesz.",
+      "custom-unsupported": "Ten serwer Aivi nie umie jeszcze przekazywać własnych szablonów do Home Assistant.",
+      "custom-cannot_connect": "Nie udało się odczytać szablonu z Aivi. Odśwież, aby spróbować ponownie.",
+      "custom-not_custom": "Nie używa już własnego szablonu. Odśwież, aby zobaczyć, czego używa teraz.",
+      "custom-gone": "Nie ma tego już w Aivi. Odśwież, aby zaktualizować listę.",
+      "custom-removed": "Szablon został usunięty przez Aivi. Wybierz inny w aplikacji Aivi.",
+      "custom-unavailable": "Aivi na razie wstrzymuje ten szablon. Spróbuj ponownie później."
     },
     "editor": {
       "activity-chip": "Aktywność na żywo",
@@ -290,7 +301,15 @@
       "leave-title": "Odrzucić zmiany?",
       "leave-body": "Zmiany w „{name}” nie zostaną zapisane.",
       "leave-keep": "Edytuj dalej",
-      "leave-discard": "Odrzuć"
+      "leave-discard": "Odrzuć",
+      "custom-loading": "Odczytywanie szablonu z Aivi…",
+      "custom-offline": "Aivi jest niedostępne, więc to wersja, którą zapisano ostatnio. Widżet może już używać innej.",
+      "custom-unsupported": "Ten serwer Aivi nie umie jeszcze przekazywać własnych szablonów do Home Assistant.",
+      "custom-cannot_connect": "Nie udało się odczytać szablonu z Aivi. Spróbuj ponownie za chwilę.",
+      "custom-not_custom": "Nie używa już własnego szablonu. Wróć i odśwież, aby zobaczyć, czego używa teraz.",
+      "custom-gone": "Nie ma tego już w Aivi. Wróć i odśwież listę.",
+      "custom-removed": "Szablon został usunięty przez Aivi. Wybierz inny w aplikacji Aivi, aby dokończyć konfigurację.",
+      "custom-unavailable": "Aivi na razie wstrzymuje ten szablon. Spróbuj ponownie później."
     },
     "presses": {
       "count": "×{count}",
@@ -301,7 +320,8 @@
       "outcome-expired": "Wygasłe",
       "outcome-not_bound": "Nieobsłużone",
       "outcome-ignored": "Zignorowane",
-      "outcome-failed": "Nieudane"
+      "outcome-failed": "Nieudane",
+      "outcome-delivered": "Wysłane jako zdarzenie"
     },
     "recent": {
       "title": "Dziennik",
@@ -1018,6 +1038,12 @@
       "remote": {
         "label": "Pilot",
         "hint": "Zdjęcie rzeczy, odczyt i przyciski do naciśnięcia"
+      },
+      "custom": {
+        "label": "Własny",
+        "hint": "Szablon utworzony w aplikacji Aivi",
+        "version": "{name} v{number}",
+        "version-only": "Własny v{number}"
       }
     },
     "field-label": {
@@ -1204,7 +1230,8 @@
       "stale-never": "Nigdy",
       "throttle-label": "Aktualizuj najwyżej co",
       "throttle-hint": "iOS pozwala Aktywności na żywo na około 240 aktualizacji. Zmiany w międzyczasie są wstrzymywane, a najnowsza zostaje wysłana po upływie tego czasu; rozpoczęcie i zakończenie nigdy nie są opóźniane.",
-      "throttle-off": "Każda zmiana (bez limitu)"
+      "throttle-off": "Każda zmiana (bez limitu)",
+      "stale-hint-custom": "Gdy wartości są tak stare bez aktualizacji, szablon pokazuje je jako nieaktualne, tak jak zaprojektował to jego autor."
     },
     "duration": {
       "seconds-one": "{count} sekunda",
@@ -1500,6 +1527,17 @@
       "hours-many": "co {count} godzin",
       "days-few": "co {count} dni",
       "days-many": "co {count} dni"
+    },
+    "custom-input": {
+      "mode-label": "Jak aktualizować {field}",
+      "mode-properties": "Według właściwości",
+      "mode-items": "Element po elemencie",
+      "item": "Element",
+      "item-add": "Dodaj: {item}",
+      "items-label": "Elementy: {field}",
+      "properties-label": "Właściwości: {field}",
+      "value-hint-object": "Jeden obiekt JSON, wpisany tutaj albo podany w całości przez atrybut lub szablon.",
+      "value-hint-array": "Jedna lista JSON, wpisana tutaj albo podana w całości przez atrybut lub szablon."
     }
   },
   "entity": {

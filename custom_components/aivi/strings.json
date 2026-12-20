@@ -103,6 +103,10 @@
       "title": "Too many ongoing Live Activities for \"{name}\"",
       "description": "Aivi didn't start the Live Activity \"{name}\" ({slug}) because the account already has as many ongoing Live Activities as it allows. End another one; the next update tries again."
     },
+    "custom_inputs_needed": {
+      "title": "\"{name}\" needs to be set up again",
+      "description": "The template of \"{name}\" ({slug}) has a new version in the Aivi app that needs inputs Home Assistant isn't feeding it, so nothing is sent. Open \"{name}\" in the Aivi panel, fill in the new inputs and save. Updates resume then."
+    },
     "subscription_inactive": {
       "title": "Aivi subscription isn't active",
       "fix_flow": {
@@ -267,7 +271,14 @@
       "subscription-inactive-some-one": "The Aivi subscription for {names} isn't active. Its widgets and Live Activities are paused until it is renewed. Everything you set up is kept.",
       "subscription-inactive-some-other": "The Aivi subscriptions for {names} aren't active. Their widgets and Live Activities are paused until they are renewed. Everything you set up is kept.",
       "paused-mark": "Paused",
-      "account-ended": "Subscription ended {date}"
+      "account-ended": "Subscription ended {date}",
+      "custom-stale": "Its template has a new version that needs inputs this one isn't fed. Nothing is sent until you edit it and save.",
+      "custom-unsupported": "This Aivi server can't hand custom templates to Home Assistant yet.",
+      "custom-cannot_connect": "Couldn't read its template from Aivi. Refresh to try again.",
+      "custom-not_custom": "It no longer draws a custom template. Refresh to see what it draws now.",
+      "custom-gone": "It's gone from Aivi. Refresh to update the list.",
+      "custom-removed": "Its template was taken down by Aivi. Pick another one in the Aivi app.",
+      "custom-unavailable": "Aivi holds its template back for now. Try again later."
     },
     "editor": {
       "activity-chip": "Live Activity",
@@ -284,7 +295,15 @@
       "leave-title": "Discard your changes?",
       "leave-body": "What you changed in {name} will not be saved.",
       "leave-keep": "Keep editing",
-      "leave-discard": "Discard"
+      "leave-discard": "Discard",
+      "custom-loading": "Reading the template from Aivi…",
+      "custom-offline": "Aivi is unreachable, so this is the version you saved last. It may not be the one the widget draws now.",
+      "custom-unsupported": "This Aivi server can't hand custom templates to Home Assistant yet.",
+      "custom-cannot_connect": "Couldn't read its template from Aivi. Try again in a moment.",
+      "custom-not_custom": "It no longer draws a custom template. Go back and refresh to see what it draws now.",
+      "custom-gone": "It's gone from Aivi. Go back and refresh the list.",
+      "custom-removed": "Its template was taken down by Aivi. Pick another one in the Aivi app to set it up.",
+      "custom-unavailable": "Aivi holds its template back for now. Try again later."
     },
     "presses": {
       "count": "×{count}",
@@ -295,7 +314,8 @@
       "outcome-expired": "Expired",
       "outcome-not_bound": "Not handled",
       "outcome-ignored": "Ignored",
-      "outcome-failed": "Failed"
+      "outcome-failed": "Failed",
+      "outcome-delivered": "Sent as an event"
     },
     "recent": {
       "title": "Log",
@@ -1000,6 +1020,12 @@
       "remote": {
         "label": "Remote",
         "hint": "A picture of the thing, a reading and buttons to press"
+      },
+      "custom": {
+        "label": "Custom",
+        "hint": "A template made in the Aivi app",
+        "version": "{name} v{number}",
+        "version-only": "Custom v{number}"
       }
     },
     "field-label": {
@@ -1186,7 +1212,8 @@
       "stale-never": "Never",
       "throttle-label": "Update at most every",
       "throttle-hint": "iOS allows a Live Activity about 240 updates. Changes in between are held back and the latest goes out when the time is up; starting and ending are never delayed.",
-      "throttle-off": "Every change (no limit)"
+      "throttle-off": "Every change (no limit)",
+      "stale-hint-custom": "Once the values are this old without an update, the template shows them as outdated, the way its author designed it."
     },
     "duration": {
       "seconds-one": "{count} second",
@@ -1464,6 +1491,17 @@
       "hours-other": "every {count} hours",
       "days-one": "every day",
       "days-other": "every {count} days"
+    },
+    "custom-input": {
+      "mode-label": "How {field} is fed",
+      "mode-properties": "By property",
+      "mode-items": "Item by item",
+      "item": "Item",
+      "item-add": "Add {item}",
+      "items-label": "The items of {field}",
+      "properties-label": "The properties of {field}",
+      "value-hint-object": "One JSON object, typed here or given whole by an attribute or a template.",
+      "value-hint-array": "One JSON list, typed here or given whole by an attribute or a template."
     }
   },
   "entity": {

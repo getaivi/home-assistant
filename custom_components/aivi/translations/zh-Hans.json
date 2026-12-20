@@ -103,6 +103,10 @@
       "title": "“{name}”进行中的实时活动过多",
       "description": "Aivi 未启动实时活动“{name}”（{slug}），因为该账户进行中的实时活动已达上限。请结束其他实时活动；下次更新时会再次尝试。"
     },
+    "custom_inputs_needed": {
+      "title": "需要重新设置“{name}”",
+      "description": "“{name}”（{slug}）的模板在 Aivi App 中有了新版本，它需要 Home Assistant 尚未提供的输入项，因此不会发送任何内容。请在 Aivi 面板中打开“{name}”，填写新的输入项并保存，之后更新会恢复。"
+    },
     "subscription_inactive": {
       "title": "Aivi 订阅未生效",
       "fix_flow": {
@@ -264,7 +268,14 @@
       "results-other": "显示 {count} 个匹配项",
       "subscription-inactive-some-other": "{names} 的 Aivi 订阅未生效。续订前，其小组件和实时活动将暂停。您设置的内容都会保留。",
       "paused-mark": "已暂停",
-      "account-ended": "订阅已于 {date} 结束"
+      "account-ended": "订阅已于 {date} 结束",
+      "custom-stale": "它的模板有了新版本，需要这里尚未提供数据的输入项。在你编辑并保存之前，不会发送任何内容。",
+      "custom-unsupported": "此 Aivi 服务器暂时还不能把自定义模板交给 Home Assistant。",
+      "custom-cannot_connect": "无法从 Aivi 读取它的模板。请刷新重试。",
+      "custom-not_custom": "它已不再使用自定义模板。请刷新，查看它现在使用的内容。",
+      "custom-gone": "它已不在 Aivi 中。请刷新以更新列表。",
+      "custom-removed": "它的模板已被 Aivi 下架。请在 Aivi App 中另选一个。",
+      "custom-unavailable": "Aivi 暂时保留了它的模板。请稍后再试。"
     },
     "editor": {
       "activity-chip": "实时活动",
@@ -281,7 +292,15 @@
       "leave-title": "放弃更改？",
       "leave-body": "您对 {name} 所做的更改将不会保存。",
       "leave-keep": "继续编辑",
-      "leave-discard": "放弃"
+      "leave-discard": "放弃",
+      "custom-loading": "正在从 Aivi 读取模板…",
+      "custom-offline": "无法连接 Aivi，因此这里是你上次保存的版本，可能不是小组件现在使用的版本。",
+      "custom-unsupported": "此 Aivi 服务器暂时还不能把自定义模板交给 Home Assistant。",
+      "custom-cannot_connect": "无法从 Aivi 读取它的模板。请稍后再试。",
+      "custom-not_custom": "它已不再使用自定义模板。请返回并刷新，查看它现在使用的内容。",
+      "custom-gone": "它已不在 Aivi 中。请返回并刷新列表。",
+      "custom-removed": "它的模板已被 Aivi 下架。请在 Aivi App 中另选一个来设置它。",
+      "custom-unavailable": "Aivi 暂时保留了它的模板。请稍后再试。"
     },
     "presses": {
       "count": "×{count}",
@@ -292,7 +311,8 @@
       "outcome-expired": "已过期",
       "outcome-not_bound": "未处理",
       "outcome-ignored": "已忽略",
-      "outcome-failed": "失败"
+      "outcome-failed": "失败",
+      "outcome-delivered": "已作为事件发送"
     },
     "recent": {
       "title": "日志",
@@ -991,6 +1011,12 @@
       "remote": {
         "label": "遥控器",
         "hint": "物品的图片、一个读数和可按的按钮"
+      },
+      "custom": {
+        "label": "自定义",
+        "hint": "在 Aivi App 中创建的模板",
+        "version": "{name} v{number}",
+        "version-only": "自定义 v{number}"
       }
     },
     "field-label": {
@@ -1177,7 +1203,8 @@
       "stale-never": "从不",
       "throttle-label": "最短更新间隔",
       "throttle-hint": "iOS 允许一个实时活动更新约 240 次。间隔内的变化会暂缓，时间一到就发出最新的一次；开始和结束永远不会延迟。",
-      "throttle-off": "每次变化（不限制）"
+      "throttle-off": "每次变化（不限制）",
+      "stale-hint-custom": "数值超过这么久没有更新时，模板会按照作者的设计将其显示为过时。"
     },
     "duration": {
       "seconds-other": "{count} 秒",
@@ -1446,6 +1473,17 @@
       "minutes-other": "每 {count} 分钟",
       "hours-other": "每 {count} 小时",
       "days-other": "每 {count} 天"
+    },
+    "custom-input": {
+      "mode-label": "{field} 的数据提供方式",
+      "mode-properties": "按属性",
+      "mode-items": "逐项",
+      "item": "项目",
+      "item-add": "添加{item}",
+      "items-label": "{field} 的各项",
+      "properties-label": "{field} 的属性",
+      "value-hint-object": "一个 JSON 对象，可在此输入，或由属性或模板整体提供。",
+      "value-hint-array": "一个 JSON 列表，可在此输入，或由属性或模板整体提供。"
     }
   },
   "entity": {

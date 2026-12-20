@@ -31,10 +31,29 @@ def _unwrap_nullable_parameters(document: dict[str, Any]) -> None:
                     schema.update(rest[0])
 
 
+#: A custom template's content: its values, any JSON object.
+CUSTOM_CONTENT = ("CustomWidgetContent", "CustomActivityContent")
+
+
+def _custom_content_has_no_template(document: dict[str, Any]) -> None:
+    """A widget's or Live Activity's ``content`` is a built-in template's
+    content or a custom template's values: an ``anyOf`` of the built-in
+    union and an object that takes any key. Aivi tells them apart by
+    ``template``, which values never carry (their description says so;
+    the schema can't). Without that, any object would pass as values and
+    a built-in template's content would never be checked. Such content is
+    validated as Aivi reads it: values are an object with no
+    ``template``."""
+    schemas = document["components"]["schemas"]
+    for name in CUSTOM_CONTENT:
+        schemas[name]["not"] = {"required": ["template"]}
+
+
 def document(path: Path = DOCUMENT) -> dict[str, Any]:
     """The document as validation reads it."""
     loaded = json.loads(path.read_text(encoding="utf-8"))
     _unwrap_nullable_parameters(loaded)
+    _custom_content_has_no_template(loaded)
     return loaded
 
 

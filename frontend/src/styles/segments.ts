@@ -7,13 +7,13 @@ export const segmentsStyles = css`
   .seged { display: flex; flex-direction: column; gap: var(--aivi-sp2); }
   .segrow { display: flex; gap: var(--aivi-sp2); align-items: center; }
   .segrow .pct, .seginline .pct { width: 72px; flex: none; text-align: right; }
-  .segrow .rm, .ordrow .mv { flex: none; border: 1px solid var(--aivi-line);
+  .segrow .rm, .ordrow .mv, .flab .itemrm { flex: none; border: 1px solid var(--aivi-line);
     background: none; border-radius: var(--aivi-r-sm); padding: var(--aivi-sp1) 10px; cursor: pointer;
     color: var(--aivi-muted); font-size: var(--aivi-fs-md); }
-  .ordrow .mv { display: inline-flex; align-items: center; justify-content: center; }
-  .ordrow .mv .icon { width: 14px; height: 14px; }
+  .ordrow .mv, .flab .itemrm { display: inline-flex; align-items: center; justify-content: center; }
+  .ordrow .mv .icon, .flab .itemrm .icon { width: 14px; height: 14px; }
   .seginline .segrow .rm { min-height: 32px; padding: var(--aivi-sp1) 14px; }
-  .segrow .rm:hover, .ordrow .mv:hover:not(:disabled) { color: inherit;
+  .segrow .rm:hover, .ordrow .mv:hover:not(:disabled), .flab .itemrm:hover { color: inherit;
     border-color: var(--aivi-muted); }
   /* A move that cannot happen (up, in first place) looks unavailable. */
   .ordrow .mv:disabled { opacity: .35; cursor: default; }

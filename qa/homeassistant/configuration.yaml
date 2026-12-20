@@ -71,10 +71,112 @@ input_number:
     initial: -1400
     unit_of_measurement: W
 
+  # The car, for the custom Car Charging widget and Live Activity.
+  car_battery:
+    name: Car battery
+    min: 0
+    max: 100
+    step: 1
+    initial: 64
+    unit_of_measurement: "%"
+    icon: mdi:car-electric
+  car_charge_limit:
+    name: Car charge limit
+    min: 50
+    max: 100
+    step: 5
+    initial: 80
+    unit_of_measurement: "%"
+  car_range:
+    name: Car range
+    min: 0
+    max: 600
+    step: 1
+    initial: 312
+    mode: box
+    unit_of_measurement: km
+  car_charger_power:
+    name: Car charger power
+    min: 0
+    max: 250
+    step: 0.1
+    initial: 11
+    mode: box
+    unit_of_measurement: kW
+  # A second car, for Car 2 of the Car Charging widget.
+  car2_battery:
+    name: Second car battery
+    min: 0
+    max: 100
+    step: 1
+    initial: 88
+    unit_of_measurement: "%"
+    icon: mdi:car-electric
+  car2_range:
+    name: Second car range
+    min: 0
+    max: 600
+    step: 1
+    initial: 410
+    mode: box
+    unit_of_measurement: km
+
+input_select:
+  car_charge_state:
+    name: Car charge state
+    options:
+      - unplugged
+      - plugged
+      - charging
+      - complete
+      - error
+    initial: charging
+  car2_charge_state:
+    name: Second car charge state
+    options:
+      - unplugged
+      - plugged
+      - charging
+      - complete
+      - error
+    initial: plugged
+  # Two parcels, for Parcel 1 and Parcel 2 of the Parcels widget.
+  parcel_status:
+    name: Parcel status
+    options: &parcel_statuses
+      - pending
+      - in_transit
+      - customs
+      - out_for_delivery
+      - ready_for_pickup
+      - failed_attempt
+      - exception
+      - delivered
+    initial: out_for_delivery
+  parcel2_status:
+    name: Second parcel status
+    options: *parcel_statuses
+    initial: in_transit
+  # A dose, for the Medication widget (Pills).
+  dose_state:
+    name: Dose state
+    options:
+      - pending
+      - snoozed
+      - taken
+      - skipped
+    initial: pending
+
 input_text:
   washer_state:
     name: Washer state
     initial: Washing
+  parcel_tracking:
+    name: Parcel tracking number
+    initial: JD014600006281234567
+  parcel2_tracking:
+    name: Second parcel tracking number
+    initial: 1Z999AA10123456784
 
 input_boolean:
   front_door:
@@ -86,6 +188,9 @@ input_boolean:
   fountain:
     name: Garden fountain
     icon: mdi:fountain
+  car_locked:
+    name: Car locked
+    icon: mdi:car-key
 
 scene:
   - name: Movie night
@@ -97,6 +202,12 @@ scene:
 # offers them for the "batteries" widget.
 template:
   - sensor:
+      # The next bus, for the Departures widget (Commute): always 12
+      # minutes out.
+      - name: Next bus
+        unique_id: qa_next_bus
+        state: "{{ (now() + timedelta(minutes=12)).replace(second=0, microsecond=0).isoformat() }}"
+        device_class: timestamp
       - name: Robot vacuum battery level
         unique_id: qa_vacuum_battery
         state: "{{ states('input_number.vacuum_battery') | int }}"

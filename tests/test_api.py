@@ -3,7 +3,9 @@ response parsing, against a mocked aiohttp layer (no fake client here)."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
+from typing import Any
 
 import aiohttp
 import pytest
@@ -19,11 +21,16 @@ from custom_components.aivi.api import (
     AiohttpAiviClient,
     AiviAuthError,
     AiviError,
+    AiviNoSuchCallError,
+    AiviNotCustomError,
     AiviNotFoundError,
     AiviQuotaError,
+    AiviRemovedError,
     AiviSubscriptionError,
     AiviTemplateMismatchError,
+    AiviUnavailableError,
     AiviValidationError,
+    PinnedTemplate,
     StreamCursor,
     SubscriptionState,
     SubscriptionStatus,
@@ -539,3 +546,175 @@ async def test_the_event_stream_reads_a_402(hass, aioclient_mock) -> None:
         async for _ in _client(hass).events(["widget.action.v1"]):
             pass
     assert caught.value.expired_at is not None
+
+
+#: A template document as Aivi stores it: its inputs and actions, and
+#: what only the app reads (assets, pictures, layout).
+_DOCUMENT: dict[str, Any] = {
+    "inputs": {"type": "object", "properties": {"level": {"type": "integer"}}},
+    "actions": {"water": {"kind": "button"}},
+    "assets": {"leaf": {"note": "The plant"}},
+    "body": {
+        "type": "image",
+        "image": {"asset": "leaf", "alt": "A leaf", "interpolation": "none"},
+    },
+}
+
+
+def _pinned(**over: Any) -> dict[str, Any]:
+    return {
+        "template_id": "tpl_1",
+        "version_id": "ver_2",
+        "number": "1.1",
+        "released": True,
+        "hash": "ab12",
+        "document": _DOCUMENT,
+        **over,
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "path"),
+    [("widget", "widgets/plant%20pot"), ("activity", "activities/plant%20pot")],
+)
+async def test_the_pinned_version_is_read(hass, aioclient_mock, kind, path) -> None:
+    aioclient_mock.get(f"{BASE}/{path}/template", json=_pinned())
+
+    pinned = await _client(hass).get_pinned_template(kind, "plant pot")
+
+    assert pinned == PinnedTemplate(
+        template_id="tpl_1",
+        version_id="ver_2",
+        number="1.1",
+        released=True,
+        hash="ab12",
+        document=_DOCUMENT,
+    )
+
+
+async def test_a_pinned_draft_and_a_document_as_text(hass, aioclient_mock) -> None:
+    aioclient_mock.get(
+        f"{BASE}/widgets/plant/template",
+        json=_pinned(
+            number=None,
+            released=False,
+            hash=None,
+            name="Plant",
+            document=json.dumps(_DOCUMENT),
+        ),
+    )
+
+    pinned = await _client(hass).get_pinned_template("widget", "plant")
+
+    assert (pinned.number, pinned.released, pinned.hash) == (None, False, None)
+    assert (pinned.name, pinned.document) == ("Plant", _DOCUMENT)
+
+
+async def test_a_released_time_counts_as_released(hass, aioclient_mock) -> None:
+    aioclient_mock.get(
+        f"{BASE}/widgets/plant/template",
+        json=_pinned(released="2026-12-15T10:00:00Z"),
+    )
+    assert (await _client(hass).get_pinned_template("widget", "plant")).released
+
+
+async def test_a_resource_without_a_custom_template(hass, aioclient_mock) -> None:
+    aioclient_mock.get(
+        f"{BASE}/widgets/plant/template",
+        status=404,
+        json={"detail": "Not a custom template", "code": "not_custom_template"},
+    )
+    aioclient_mock.get(
+        f"{BASE}/widgets/fern/template", status=404, json={"detail": "Not Found"}
+    )
+    client = _client(hass)
+
+    with pytest.raises(AiviNotCustomError) as err:
+        await client.get_pinned_template("widget", "plant")
+    assert err.value.code == "not_custom_template"
+    # The framework's bare answer: an Aivi API without the call.
+    with pytest.raises(AiviNoSuchCallError) as other:
+        await client.get_pinned_template("widget", "fern")
+    assert not isinstance(other.value, AiviNotCustomError)
+    assert other.value.code is None
+
+
+async def test_a_pinned_version_that_is_gone_or_held_back(hass, aioclient_mock) -> None:
+    aioclient_mock.get(
+        f"{BASE}/widgets/gone/template", status=404, json={"detail": "Widget not found"}
+    )
+    aioclient_mock.get(
+        f"{BASE}/widgets/held/template",
+        status=404,
+        json={"detail": "Unavailable", "code": "version_unavailable"},
+    )
+    aioclient_mock.get(
+        f"{BASE}/widgets/down/template",
+        status=410,
+        json={"detail": "This template was taken down.", "code": "template_removed"},
+    )
+    aioclient_mock.get(f"{BASE}/widgets/bare/template", status=404, text="nope")
+    client = _client(hass)
+
+    with pytest.raises(AiviNotFoundError) as gone:
+        await client.get_pinned_template("widget", "gone")
+    assert not isinstance(gone.value, AiviNoSuchCallError)
+    with pytest.raises(AiviNotFoundError) as held:
+        await client.get_pinned_template("widget", "held")
+    assert held.value.code == "version_unavailable"
+    with pytest.raises(AiviRemovedError) as down:
+        await client.get_pinned_template("widget", "down")
+    assert down.value.code == "template_removed"
+    with pytest.raises(AiviNotFoundError) as bare:
+        await client.get_pinned_template("widget", "bare")
+    assert not isinstance(bare.value, AiviNoSuchCallError)
+
+
+async def test_a_503_says_what_is_unavailable(hass, aioclient_mock) -> None:
+    aioclient_mock.get(
+        f"{BASE}/widgets/plant/template",
+        status=503,
+        json={"code": "rendering_disabled"},
+    )
+    with pytest.raises(AiviUnavailableError) as err:
+        await _client(hass).get_pinned_template("widget", "plant")
+    assert err.value.code == "rendering_disabled"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "text",
+        _pinned(document="{not json"),
+        _pinned(document=[]),
+        _pinned(template_id=None),
+        _pinned(version_id=""),
+    ],
+    ids=["text", "bad json", "list", "no template", "no version"],
+)
+async def test_a_malformed_pinned_version_is_an_error(
+    hass, aioclient_mock, body
+) -> None:
+    aioclient_mock.get(f"{BASE}/widgets/plant/template", json=body)
+    with pytest.raises(AiviError, match="Malformed"):
+        await _client(hass).get_pinned_template("widget", "plant")
+
+
+async def test_values_a_custom_template_refuses_are_named(hass, aioclient_mock) -> None:
+    aioclient_mock.patch(
+        f"{BASE}/widgets/plant",
+        status=422,
+        json={
+            "detail": "Values don't fit",
+            "code": "values_invalid",
+            "errors": [
+                {"pointer": "/moisture", "message": "must be <= 100"},
+                {"message": "too large"},
+                "odd",
+            ],
+        },
+    )
+    with pytest.raises(AiviValidationError) as err:
+        await _client(hass).push_widget("plant", {"moisture": 400})
+    assert str(err.value) == "Values don't fit: /moisture: must be <= 100; too large"
+    assert err.value.code == "values_invalid"

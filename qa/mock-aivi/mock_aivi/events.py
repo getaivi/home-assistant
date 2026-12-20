@@ -31,7 +31,8 @@ def timestamp(moment: datetime) -> str:
 
 def command(body: dict[str, Any]) -> Response:
     """``{"widget": slug, ...}`` or ``{"activity": slug, ...}``, plus the
-    action and a toggle's value. An activity is pressed on its current
+    action, a toggle's value and, for a custom template, the control's
+    ``data``. An activity is pressed on its current
     card, so it must be ongoing."""
     if "activity" in body:
         kind, slug = "activity", body.pop("activity")
@@ -58,7 +59,19 @@ def command(body: dict[str, Any]) -> Response:
         "expires_at": timestamp(now + EVENT_TTL),
         "data": body,
     }
-    if errors := event_errors(event):
+    # A custom template's press also carries the control's own data, as
+    # the template computed it; the event schema doesn't describe it yet
+    # (its ``data`` takes no other keys), so the rest is checked without.
+    custom = any(
+        item["slug"] == slug and item["template"] == "custom"
+        for item in (state.activities() if kind == "activity" else state.widgets())
+    )
+    checked = (
+        {**event, "data": {k: v for k, v in body.items() if k != "data"}}
+        if custom
+        else event
+    )
+    if errors := event_errors(checked):
         return detail(422, f"The event would break the schema: {errors}")
     with state.LOCK:
         state.CURSOR += 1

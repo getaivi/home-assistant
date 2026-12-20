@@ -23,7 +23,9 @@ docker compose up --build
 ```
 
 - **Home Assistant:** http://localhost:8123 boots **already onboarded and
-  logged in** (user `dev` / `dev` if it ever asks). No account to create.
+  logged in** (user `dev` / `dev` if it ever asks), with the Aivi
+  account **already connected** to the mock (token `dev`). Nothing to set
+  up: the Aivi panel is in the sidebar.
 - **Mock Aivi API:** http://localhost:8099 lists the pushes the
   integration sends. Refresh to see new ones. The same data is
   available as JSON for scripts:
@@ -51,9 +53,13 @@ rerun `make qa` (or `make bundle`) and hard-reload the browser tab.
 
 ## Bind a widget
 
-1. **Connect the account once.** Settings, Devices & services, Add
-   integration, "Aivi". Paste any token (e.g. `dev`) and submit; it validates
-   against the mock.
+1. **The account is connected for you.** On a config dir's first boot,
+   `qa/seed/account.py` adds the Aivi entry (token `dev`, the mock's base
+   URL), as the config flow would. It runs once per config dir: remove or
+   change the entry and it stays that way across restarts. To connect by
+   hand instead, boot with `AIVI_QA_ACCOUNT=0 make qa` on a fresh config
+   dir, then Settings, Devices & services, Add integration, "Aivi", any
+   token (e.g. `dev`).
 2. **Open the "Aivi" panel** in the sidebar. This is the custom UI. Every
    demo widget has a card: click **Set up** on one. Each opens a form for its
    template and a live preview:
@@ -110,6 +116,44 @@ rerun `make qa` (or `make bundle`) and hard-reload the browser tab.
 
    The status page has a button for every action of the switchboards and
    remotes pushed so far.
+
+5. **Feed a custom template.** The mock lists five widgets (**Model 3**,
+   **Parcels**, **Pills**, **Commute**, **Match day**) and a Live Activity
+   (**Car charging**) made from custom templates: Discover's Car Charging,
+   Parcels, Medication, Departures and Match, cut down in
+   `mock-aivi/mock_aivi/templates/`. Set one up like any other: each input
+   is a field, with the template's description under it, and every list is
+   set up item by item (**Car 1**, **Add car**), each item a form of its
+   own; a list inside an item has its own **Add** (Commute's **Stop 1**
+   holds **Departure 1**, Pills' **Dose 1** holds **Medicine 1**). A list
+   can still take its whole JSON from an attribute or a template, in its
+   source menu. Helpers to bind:
+   - **Model 3** and **Car charging**: *Car battery*, *Car charge limit*,
+     *Car range*, *Car charger power*, *Car charge state*, *Car locked*;
+     the *Second car* helpers for **Car 2**.
+   - **Parcels**: *Parcel tracking number* and *Parcel status* for
+     **Parcel 1**, the *Second parcel* ones for **Parcel 2**.
+   - **Pills**: *Dose state*. **Commute**: *Next bus* (a timestamp, always
+     12 minutes out). **Match day** has none: type its values.
+
+   A push is checked against the template's inputs, and one that doesn't
+   fit is refused with `values_invalid`, naming the value. Press a button as above, with the
+   control's own data:
+
+   ```bash
+   curl -s -X POST localhost:8099/command -d '{"widget": "ev", "action": "lock", "data": "1"}'
+   ```
+
+   To see the panel follow a version or meet a refusal, change what the
+   template route answers (`revision` edits a draft in place, a new hash;
+   `refuse` is `template_removed`, `version_unavailable`,
+   `rendering_disabled` or `not_custom_template`):
+
+   ```bash
+   curl -s -X POST localhost:8099/admin/templates -d '{"widget": "ev", "draft": true, "revision": 1}'
+   curl -s -X POST localhost:8099/admin/templates -d '{"widget": "ev", "refuse": "template_removed"}'
+   curl -s -X POST localhost:8099/admin/templates -d '{"widget": "ev"}'   # back to normal
+   ```
 
 The demo helpers live in `homeassistant/configuration.yaml`. The mock's widget
 list is in `mock-aivi/mock_aivi/state.py`; its slugs and templates line up
@@ -209,15 +253,15 @@ is fixed. Google and Anthropic models accept the same schema.
 
 To try the panel's first-run experience against a real Home Assistant:
 
-- **No account yet:** connect once, then remove the Aivi entry (Settings →
-  Devices & services). The sidebar panel leaves with the last account, as
+- **No account yet:** remove the seeded Aivi entry (Settings →
+  Devices & services); it does not come back on restart. The sidebar panel leaves with the last account, as
   on a fresh install, where Home Assistant only loads an integration once
   a config entry exists. The onboarding card's **Connect account** link,
   Home Assistant's own `/_my_redirect/config_flow_start?domain=aivi`
   redirect, opens the Aivi config flow from any page; the card itself is
   in the panel harness (`?noaccount=1`).
-- **Connected but no widgets:** start the mock with an empty account, then
-  connect as usual:
+- **Connected but no widgets:** start the mock with an empty account (the
+  seeded entry connects to it as usual):
 
   ```bash
   AIVI_MOCK_EMPTY=1 make qa   # or, from qa/: AIVI_MOCK_EMPTY=1 docker compose up --build
@@ -233,8 +277,10 @@ To try the panel's first-run experience against a real Home Assistant:
 journeys in `tests/e2e/qa/` (connect the account, bind widgets, a Live
 Activity and a switchboard, a subscription lapse, an outage of the mock)
 and takes the stack down again with its volumes. Its Home Assistant gets a
-config dir of its own (`.e2e/` at the repo root), so whatever you set up in
-the `make qa` stack survives a run; the two share ports, so stop that one
+config dir of its own (`.e2e/` at the repo root), booted without the
+seeded account (`AIVI_QA_ACCOUNT=0`) so the journeys connect it through
+the config flow, and whatever you set up in the `make qa` stack survives
+a run; the two share ports, so stop that one
 first. With the stack already up
 from `make qa`, run them against it instead, one or all:
 
@@ -260,7 +306,11 @@ git clean -fdx homeassistant   # wipe the runtime config, keep configuration.yam
 
 `qa/seed/.storage/` holds a pre-onboarded admin user and the onboarding
 marker. The compose entrypoint copies them into the config on first boot
-(only if absent), so Home Assistant skips the setup wizard. Everything else
+(only if absent), so Home Assistant skips the setup wizard. Then
+`qa/seed/account.py` adds the Aivi config entry to
+`.storage/core.config_entries` (merged into an existing file) and leaves a
+`.aivi-qa-account-seeded` marker in the config dir, so it never runs
+there again; a reset removes the marker with the rest. Everything else
 Home Assistant writes is ignored by git.
 
 > Modeled on the quick-start pattern in

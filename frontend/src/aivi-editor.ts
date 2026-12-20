@@ -21,6 +21,7 @@ import { deriveBarMode, pruneForBarMode } from "./bar-mode";
 import { boundElsewhere, boundEntityIds, isBlank } from "./bound-entities";
 import type { EditorSnapshot } from "./code-editor/contract";
 import type { AiviCodeEditor } from "./code-editor/element";
+import { CUSTOM_TEMPLATE } from "./const";
 import { define } from "./define";
 import { editorBar } from "./editor-bar";
 import { editorForm, setupCard } from "./editor-form";
@@ -28,8 +29,10 @@ import { LeaveGuard } from "./editor-leave";
 import { PreviewLoop } from "./editor-preview";
 import { FormSpotlight } from "./editor-spotlight";
 import { isBound, oversize } from "./editor-validation";
-import { t } from "./i18n";
+import { t, tOpt } from "./i18n";
 import { icon } from "./icons";
+import { seedModes } from "./input-modes";
+import { note } from "./notice";
 import { isFirstBind } from "./onboarding";
 import type { PreviewAs } from "./preview-as";
 import {
@@ -117,8 +120,38 @@ export class AiviEditor extends LitElement {
 
   protected override firstUpdated(): void {
     this._leave.rebase();
+    if (this.editorState.template === CUSTOM_TEMPLATE) {
+      void this._loadCustom();
+      return;
+    }
     this.schedulePreview(0);
     void this._startFromDefaults();
+  }
+
+  /** A custom template's form is its version's inputs, read from Aivi
+   * when the editor opens: the version the widget draws now, which a
+   * save then stores. */
+  private async _loadCustom(): Promise<void> {
+    const editorState = this.editorState;
+    try {
+      const res = await this.panel.api.customTemplate(
+        editorState.entryId,
+        editorState.kind,
+        editorState.slug,
+      );
+      editorState.custom = { record: res.custom, template: res.template, offline: !!res.offline };
+      // Objects and lists that hold nothing yet start fed by property or
+      // item by item: where a form starts, not a change made here.
+      seedModes(res.template.fields, editorState.bindings);
+    } catch (err) {
+      editorState.custom = null;
+      editorState.customError = customProblem(err);
+    }
+    if (this.panel.editorState !== editorState) return;
+    this._leave.rebase();
+    this._gen++;
+    this.requestUpdate();
+    if (editorState.custom) this.schedulePreview(0);
   }
 
   /** A new binding starts from what Home Assistant already knows (its
@@ -155,6 +188,7 @@ export class AiviEditor extends LitElement {
 
   templateMeta(): TemplateMeta | null {
     const editorState = this.editorState;
+    if (editorState.template === CUSTOM_TEMPLATE) return editorState.custom?.template ?? null;
     const meta = this.panel.meta;
     const pool = editorState.kind === "activity" ? meta.activity_templates : meta.templates;
     return pool?.[editorState.template] ?? null;
@@ -432,6 +466,7 @@ export class AiviEditor extends LitElement {
         active: editorState.kind === "activity" ? (editorState.active ?? undefined) : undefined,
         stale_after: editorState.kind === "widget" ? editorState.staleAfter : undefined,
         throttle: editorState.kind === "activity" ? editorState.throttle : undefined,
+        custom: editorState.custom?.record,
       });
     } catch (err) {
       editorState.saving = false;
@@ -492,10 +527,19 @@ export class AiviEditor extends LitElement {
       onJump: () => this._spotlight.jumpTo(this._blockers().map((b) => b.row)),
       onSave: () => void this._save(),
     });
+    if (editorState.template === CUSTOM_TEMPLATE && !editorState.custom)
+      return html`${bar}${this._leave.dialog()}${
+        editorState.custom === undefined
+          ? html`<div class="hero-empty"><p>${t("editor.custom-loading")}</p></div>`
+          : this.panel.errorCard(new Error(editorState.customError ?? ""))
+      }`;
     if (!template || !check)
       return html`${bar}${this._leave.dialog()}${this.panel.errorCard(
         new Error(t("editor.unknown-template", { template: editorState.template })),
       )}`;
+    const offline = editorState.custom?.offline
+      ? note("warn", t("editor.custom-offline"))
+      : nothing;
 
     const slot = this.workspace
       ? findTemplateSlot(template, editorState.bindings, this.workspace)
@@ -534,7 +578,7 @@ export class AiviEditor extends LitElement {
     // form stays mounted under a workspace, hidden.
     return html`${this._leave.dialog()}<div class="sr-only" role="alert">${this._preview.sizeAlert}</div>${workspace}<div class="edpage" ?hidden=${!!slot}>${bar}${feederConflict(this.panel, editorState.kind, editorState.slug)}<div class=${`edwrap${this._aiOpen ? " ai" : ""}`} ?inert=${editorState.saving}>${keyed(
       this._gen,
-      html`<div class="editor" @focusin=${(ev: FocusEvent) => this._spotlight.followFocus(ev)}><div class="formcol">${
+      html`<div class="editor" @focusin=${(ev: FocusEvent) => this._spotlight.followFocus(ev)}><div class="formcol">${offline}${
         editorState.kind === "activity" ? setupCard(this, editorState) : nothing
       }${editorForm(this, template, check)}</div>${
         slot ? nothing : this._side(editorState, check, chip)
@@ -612,6 +656,13 @@ export class AiviEditor extends LitElement {
             }}
           >${icon("close")}</button></div><aivi-suggest-box class="suggest" .editor=${this}></aivi-suggest-box></aside>`;
   }
+}
+
+/** Why a custom template's version can't be set up, from the error
+ * `aivi/custom_template` answered. */
+function customProblem(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  return (typeof code === "string" ? tOpt(`editor.custom-${code}`) : undefined) ?? errMsg(err);
 }
 
 define("aivi-editor", AiviEditor);

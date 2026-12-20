@@ -51,12 +51,52 @@ and unpack it into `config/custom_components/aivi/`.
 
    ![Setting up a Battery widget in the Aivi panel: a live preview of the widget above the form that lists its battery sensors](docs/images/editor.png)
 
+## Custom templates
+
+A [custom template](https://docs.getaivi.app/custom-templates/) is a widget
+or Live Activity you design yourself, or add from Discover in the Aivi app
+(Aivi 3.0 and newer). The integration feeds it like a built-in one:
+
+1. Make a widget or Live Activity from the template in the Aivi app.
+2. Open **Aivi** in the Home Assistant sidebar. Its card names the
+   template and the version it draws; select it.
+3. The form has a field for each of the template's inputs, with the
+   template's own descriptions as hints. Feed each from an entity, an
+   attribute, a fixed value or a template, check the preview and save.
+
+What the form covers:
+
+- **Every input type a template can declare:** text, numbers, yes or no,
+  choices, dates and times, links, icons and formatted values. A choice
+  can follow an entity too, such as an `input_select`.
+- **Objects and lists, as deep as the template goes.** An object is set
+  up property by property, a list item by item with **Add** up to the
+  template's limit, and a list inside an item gets its own. Any of them
+  can instead take its whole value as JSON from an attribute or a
+  template.
+- **Checked before it is sent.** Values are checked against what the
+  template accepts, and a problem shows under the field it is about.
+- **Buttons and toggles.** Presses on the template's actions fire the
+  widget's event entity and an `aivi_action` event, with the control's
+  data, and the button shows the new state.
+- **New versions.** When the widget moves to another version of its
+  template, the integration follows it on its own, renamed inputs
+  included. If the new version needs inputs nothing feeds yet, updates
+  stop and a repair asks you to open the widget in the panel, fill them in
+  and save.
+
+Suggest is not offered for custom templates. Designing and releasing
+templates happens in the Aivi app and its CLI: see the
+[custom templates guide](https://docs.getaivi.app/custom-templates/).
+
 ## What it does
 
 - **A form for every template, with a live preview.** Status, Progress,
   Gauge, Countdown, List, Battery, Budget, Trend, Prices, Energy,
   Showcase, Switchboard and Remote widgets, and Progress, Monitor and
-  Remote Live Activities. Colors, icons and formatting are optional.
+  Remote Live Activities, and the [custom templates](#custom-templates)
+  you make or add from Discover. Colors, icons and formatting are
+  optional.
 - **Starts from what Home Assistant already knows.** A Trend draws its line
   from recorded history, Prices reads your price sensor's timeline (Nord
   Pool, ENTSO-e, Octopus Energy and the like), Energy starts wired like

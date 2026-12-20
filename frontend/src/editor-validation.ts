@@ -3,6 +3,7 @@
 // verdicts; nothing here touches the DOM.
 
 import type { TranslationKey } from "./i18n";
+import { inputBound } from "./input-modes";
 import { imageUrlProblem, rowProblems } from "./switchboard";
 import { asRowOptionsMap, asString, asStringArray, type Bindings } from "./types/bindings";
 import type { ContentSize, FieldFeedback } from "./types/content";
@@ -25,7 +26,8 @@ export function isBound(field: FieldMeta, b: Bindings): boolean {
     const v = b[field.key];
     return Array.isArray(v) && v.length > 0;
   }
-  return hasValue(b, field.key);
+  // A custom template's object by property, or list item by item.
+  return inputBound(field, b) ?? hasValue(b, field.key);
 }
 
 export function missingFields(template: TemplateMeta, b: Bindings): FieldMeta[] {

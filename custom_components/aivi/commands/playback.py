@@ -189,6 +189,10 @@ class Playback:
             # The Live Activity card that was pressed.
             instance_id = data.get("instance_id")
             fired["instance_id"] = instance_id if isinstance(instance_id, str) else None
+        if "data" in data:
+            # A custom template's control data (which row was pressed),
+            # as the template computed it: untrusted input.
+            fired["data"] = data["data"]
         self._hass.bus.async_fire(EVENT_ACTION, fired, context=press.context)
         entity_id = self._routes.get(press.resource, {}).get(action)
         if entity_id is None:
@@ -264,6 +268,8 @@ class Playback:
         details: dict[str, Any] = {"action": press.action, "value": press.value}
         if isinstance(instance_id := press.data.get("instance_id"), str):
             details["instance_id"] = instance_id
+        if "data" in press.data:
+            details["data"] = press.data["data"]
         self._on_record(
             InputRecord(
                 event_type=press.event_type,

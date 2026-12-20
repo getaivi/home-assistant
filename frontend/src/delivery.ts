@@ -42,6 +42,9 @@ export function deliveryField(editorState: EditorState, onChange: () => void): T
           ? html`<option value="" ?selected=${value === undefined}>${t("delivery.stale-keep")}</option>`
           : nothing
       }${values.map(option)}</select><div class="fhint">${
-        widget ? t("delivery.stale-hint") : t("delivery.throttle-hint")
+        widget
+          ? // A custom template reads the age itself and draws it its way.
+            t(editorState.custom ? "delivery.stale-hint-custom" : "delivery.stale-hint")
+          : t("delivery.throttle-hint")
       }</div></div></div></div>`;
 }
